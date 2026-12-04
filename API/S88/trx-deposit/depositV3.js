@@ -90,7 +90,7 @@ class DepositService {
             user_id: tx.userID,
             currency_code: tx.currency,
             payment_code: config.depositMethod,
-            ip_address: tx.ip,
+            ip_user: tx.ip,
             ...(tx.bankCode && { bank_code: tx.bankCode }),
             ...(tx.phone && { phone: tx.phone }),
             callback_url: config.callbackURL,
@@ -162,7 +162,7 @@ class DepositService {
         // return new URLSearchParams(payload).toString();
         return Object.entries(payload)
             .map(([k, v]) => {
-                if (k === "depositor_name" || k === "callback_url" || k === "ip_address" || k === "email" || k === "depositor_merchant_url") return `${k}=${v}`; // biarkan plain (biar tidak double encode)
+                if (k === "depositor_name" || k === "callback_url" || k === "ip_address" || k === "email" || k === "depositor_merchant_url" || k === "ip_user") return `${k}=${v}`; // biarkan plain (biar tidak double encode)
                 return `${k}=${encodeURIComponent(v)}`;
             })
             .join("&");

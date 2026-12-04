@@ -86,7 +86,7 @@ class DepositService {
             currency_code: tx.currency,
             payment_code: config.depositMethod,
             redirect_url: "https://x.com",  
-            ip_address: tx.ip,
+            ip_user: tx.ip,
             ...(tx.bankCode && { bank_code: tx.bankCode }),
             ...(tx.phone && { phone: tx.phone }),
             ...(tx.currency === "THB" && {
@@ -161,7 +161,7 @@ class DepositService {
 
         return Object.entries(basePayload)
             .map(([k, v]) => {
-                if (k === "depositor_name" || k === "callback_url" || k === "redirect_url" || k === "ip_address" || k === "email" || k === "depositor_merchant_url") return `${k}=${v}`; // biarkan plain (biar tidak double encode)
+                if (k === "depositor_name" || k === "callback_url" || k === "redirect_url" || k === "ip_address" || k === "email" || k === "depositor_merchant_url" || k === "ip_user") return `${k}=${v}`; // biarkan plain (biar tidak double encode)
                 return `${k}=${encodeURIComponent(v)}`;
             })
             .join("&");
@@ -332,7 +332,7 @@ class DepositService {
             amount,
             userID: crypto.randomUUID(),
             currency,
-            ip: getRandomIP(),
+            ip: getRandomIP('v6'),
             bankCode: await this.getBankCode(config, currency),
         };
 
