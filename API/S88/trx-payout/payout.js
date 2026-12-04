@@ -300,6 +300,7 @@ class PayoutOrchestrator {
       const transactionCode = utils.generateTransactionCode();
       const name = await getRandomName();
 
+      logger.info(`Transaction Code: ${transactionCode}`);
       const config = getPayoutConfig(currency);
       if (!config) {
         throw new Error(`❌ Configuration not found for currency: ${currency}`);
