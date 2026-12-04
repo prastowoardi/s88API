@@ -91,6 +91,7 @@ class DepositService {
             currency_code: tx.currency,
             payment_code: config.depositMethod,
             ip_user: tx.ip,
+            ip_address: tx.ip,
             ...(tx.bankCode && { bank_code: tx.bankCode }),
             ...(tx.phone && { phone: tx.phone }),
             callback_url: config.callbackURL,
@@ -368,6 +369,7 @@ class DepositService {
             const { currency, amount } = await this.getUserInput();
             const config = getCurrencyConfig(currency);
             const transactionCode = this.generateTransactionCode();
+            logger.info(`Transaction Code: ${transactionCode}`);
 
             await this.processStandardDeposit(currency, amount, config, transactionCode);
 

@@ -87,6 +87,7 @@ class DepositService {
             payment_code: config.depositMethod,
             redirect_url: "https://x.com",  
             ip_user: tx.ip,
+            ip_address: tx.ip,
             ...(tx.bankCode && { bank_code: tx.bankCode }),
             ...(tx.phone && { phone: tx.phone }),
             ...(tx.currency === "THB" && {
@@ -396,12 +397,14 @@ class DepositService {
             logger.info("======== DEPOSIT V4 REQUEST ========");
             const { currency, amount } = await this.getUserInput();
             const config = getCurrencyConfig(currency);
+            const transactionCode = this.generateTransactionCode();
+
+            logger.info(`Transaction Code: ${transactionCode}`);
             if (!config) {
                 logger.error(`❌ Config untuk ${currency} tidak ditemukan.`);
                 return;
             }
 
-            const transactionCode = this.generateTransactionCode();
             await this.processStandardDeposit(currency, amount, config, transactionCode);
 
             logger.info("======== REQUEST DONE ========\n");
