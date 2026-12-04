@@ -115,8 +115,20 @@ export function verifySign(bizContent, sign, secretKey) {
     return isValid;
 }
 
-export function getRandomIP() {
-    const isIPv6 = randomInt(0, 2) === 1;
+export function getRandomIP(version) { 
+    const normalized = typeof version === 'string' ? version.trim().toLowerCase() : version;
+
+    let isIPv6; 
+    if (!normalized) { 
+        // Kosong / tidak diisi -> random IPv4 atau IPv6
+        isIPv6 = randomInt(0, 2) === 1;
+    } else if (normalized === 'v6' || normalized === 'ipv6' || normalized === 6) { 
+        isIPv6 = true;
+    } else if (normalized === 'v4' || normalized === 'ipv4' || normalized === 4) { 
+        isIPv6 = false;
+    } else { 
+        throw new Error(`Unsupported IP version: ${version}`);
+    }
 
     if (isIPv6) {
         // IPv6: 8 blok angka heksadesimal (0x0000 – 0xFFFF)
