@@ -79,13 +79,22 @@ class BatchDepositV2Service {
     }
 
     getPhoneNumber(currency, bankCode) {
-        if (currency === "MMK" && bankCode === PHONE_REQUIRED_CURRENCIES.MMK) {
-            return randomMyanmarPhoneNumber();
+        switch (currency) {
+            case "MMK":
+                if (bankCode === PHONE_REQUIRED_CURRENCIES.MMK) {
+                    return randomMyanmarPhoneNumber();
+                }
+                return "";
+            case "BDT":
+            case "INR":
+            case "MYR":
+            case "NPR":
+            case "PKR":
+            case "VND":
+                return randomPhoneNumber(currency.toLowerCase());
+            default:
+                return "";
         }
-        if (["BDT", "INR", "MYR", "NPR", "PKR", "VND"].includes(currency)) {
-            return randomPhoneNumber(currency.toLowerCase());
-        }
-        return "";
     }
 
     // Bank code handling: random dari daftar yang diinput user (handleBankCodes)
@@ -142,34 +151,34 @@ class BatchDepositV2Service {
             .replace(/\s+/g, " ")
             .trim();
 
-        if (currency === "THB") {
-            const thbBankCodes = this.userBankCodes["THB"] || [];
-            tx.depositor_bank = thbBankCodes.length
-                ? thbBankCodes[Math.floor(Math.random() * thbBankCodes.length)]
-                : await getRandomName('th', true);
-            tx.depositor_name = sanitizeName(await getRandomName('th', true));
-            tx.depositor_account_number = userInfo.accountNumber;
-        }
-
-        if (currency === "JPY") {
-            tx.depositor_name = sanitizeName(await getRandomName('jp', true));
-        }
-
-        if (currency === "NPR") {
-            const nprBankCodes = this.userBankCodes["NPR"] || ["FONEPAY"];
-            tx.bank_code = "FONEPAY";
-            tx.depositor_bank_code = nprBankCodes[Math.floor(Math.random() * nprBankCodes.length)];
-            tx.depositor_name = sanitizeName(await getRandomName('np', true));
-            tx.depositor_account_number = userInfo.accountNumber;
-        }
-
-        if (currency === "KRW") {
-            tx.depositor_name = sanitizeName(await getRandomName('kr', true));
-            tx.depositor_account_number = userInfo.accountNumber;
-        }
-
-        if (currency === "MYR") {
-            tx.email = userInfo.data.email;
+        switch (currency) {
+            case "THB": {
+                const thbBankCodes = this.userBankCodes["THB"] || [];
+                tx.depositor_bank = thbBankCodes.length
+                    ? thbBankCodes[Math.floor(Math.random() * thbBankCodes.length)]
+                    : await getRandomName('th', true);
+                tx.depositor_name = sanitizeName(await getRandomName('th', true));
+                tx.depositor_account_number = userInfo.accountNumber;
+                break;
+            }
+            case "JPY":
+                tx.depositor_name = sanitizeName(await getRandomName('jp', true));
+                break;
+            case "NPR": {
+                const nprBankCodes = this.userBankCodes["NPR"] || ["FONEPAY"];
+                tx.bank_code = "FONEPAY";
+                tx.depositor_bank_code = nprBankCodes[Math.floor(Math.random() * nprBankCodes.length)];
+                tx.depositor_name = sanitizeName(await getRandomName('np', true));
+                tx.depositor_account_number = userInfo.accountNumber;
+                break;
+            }
+            case "KRW":
+                tx.depositor_name = sanitizeName(await getRandomName('kr', true));
+                tx.depositor_account_number = userInfo.accountNumber;
+                break;
+            case "MYR":
+                tx.email = userInfo.data.email;
+                break;
         }
     }
 
@@ -454,12 +463,15 @@ async function createDepositV2({ currency, amount, transactionCode }) {
         bankCode = config.bankCodeOptions[Math.floor(Math.random() * config.bankCodeOptions.length)];
     }
 
-    if (currency === "MMK" && bankCode === "wavepay") {
-        phone = randomMyanmarPhoneNumber();
-    }
-
-    if (currency === "BDT") {
-        phone = randomPhoneNumber("bdt");
+    switch (currency) {
+        case "MMK":
+            if (bankCode === "wavepay") {
+                phone = randomMyanmarPhoneNumber();
+            }
+            break;
+        case "BDT":
+            phone = randomPhoneNumber("bdt");
+            break;
     }
 
     const payloadParts = [

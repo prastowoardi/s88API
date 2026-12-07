@@ -11,7 +11,6 @@ import { getSupportedCurrencies, validateCurrency } from "../../helpers/currency
 
 const AVAILABLE_CURRENCIES = ["INR", "VND", "BDT", "MMK", "BRL", "IDR", "THB", "MXN", "KRW", "PHP", "HKD", "KHR", "MYR", "JPY", "PKR", "NPR"];
 const UTR_CURRENCIES = ["INR", "BDT"];
-const PHONE_REQUIRED_CURRENCIES = ["BDT"];
 const MAX_CONCURRENT_REQUESTS = 10;
 const REQUEST_TIMEOUT = 45000; // 45 seconds
 const RETRY_ATTEMPTS = 3;
@@ -259,34 +258,34 @@ class BatchDepositV4Service {
             .replace(/\s+/g, " ")
             .trim();
 
-        if (currency === "THB") {
-            const thbBankCodes = this.userBankCodes["THB"] || [];
-            tx.depositor_bank = thbBankCodes.length
-                ? thbBankCodes[Math.floor(Math.random() * thbBankCodes.length)]
-                : await getRandomName('th', true);
-            tx.depositor_name = sanitizeName(await getRandomName('th', true));
-            tx.depositor_account_number = userInfo.accountNumber;
-        }
-
-        if (currency === "JPY") {
-            tx.depositor_name = sanitizeName(await getRandomName('jp', true));
-        }
-
-        if (currency === "NPR") {
-            const nprBankCodes = this.userBankCodes["NPR"] || ["FONEPAY"];
-            tx.bank_code = "FONEPAY";
-            tx.depositor_bank_code = nprBankCodes[Math.floor(Math.random() * nprBankCodes.length)];
-            tx.depositor_name = sanitizeName(await getRandomName());
-            tx.depositor_account_number = userInfo.accountNumber;
-        }
-
-        if (currency === "KRW") {
-            tx.depositor_name = sanitizeName(await getRandomName('kr', true));
-            tx.depositor_account_number = userInfo.accountNumber;
-        }
-
-        if (currency === "MYR") {
-            tx.email = userInfo.data.email;
+        switch (currency) {
+            case "THB": {
+                const thbBankCodes = this.userBankCodes["THB"] || [];
+                tx.depositor_bank = thbBankCodes.length
+                    ? thbBankCodes[Math.floor(Math.random() * thbBankCodes.length)]
+                    : await getRandomName('th', true);
+                tx.depositor_name = sanitizeName(await getRandomName('th', true));
+                tx.depositor_account_number = userInfo.accountNumber;
+                break;
+            }
+            case "JPY":
+                tx.depositor_name = sanitizeName(await getRandomName('jp', true));
+                break;
+            case "NPR": {
+                const nprBankCodes = this.userBankCodes["NPR"] || ["FONEPAY"];
+                tx.bank_code = "FONEPAY";
+                tx.depositor_bank_code = nprBankCodes[Math.floor(Math.random() * nprBankCodes.length)];
+                tx.depositor_name = sanitizeName(await getRandomName());
+                tx.depositor_account_number = userInfo.accountNumber;
+                break;
+            }
+            case "KRW":
+                tx.depositor_name = sanitizeName(await getRandomName('kr', true));
+                tx.depositor_account_number = userInfo.accountNumber;
+                break;
+            case "MYR":
+                tx.email = userInfo.data.email;
+                break;
         }
     }
 
@@ -318,10 +317,19 @@ class BatchDepositV4Service {
                 }
 
                 let phone = "";
-                if (currency === "MMK" && bankCode === "wavepay") {
-                    phone = randomMyanmarPhoneNumber();
-                } else if (["BDT", "INR", "MYR", "NPR", "PKR"].includes(currency)) {
-                    phone = randomPhoneNumber(currency.toLowerCase());
+                switch (currency) {
+                    case "MMK":
+                        if (bankCode === "wavepay") {
+                            phone = randomMyanmarPhoneNumber();
+                        }
+                        break;
+                    case "BDT":
+                    case "INR":
+                    case "MYR":
+                    case "NPR":
+                    case "PKR":
+                        phone = randomPhoneNumber(currency.toLowerCase());
+                        break;
                 }
 
                 const transactionData = {

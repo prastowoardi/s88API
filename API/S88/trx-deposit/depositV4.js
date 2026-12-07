@@ -11,7 +11,6 @@ import { getCurrencyConfig } from "../../helpers/depositConfigMap.js";
 import { getSupportedCurrencies, validateCurrency as validateCurrencyHelper } from "../../helpers/currencyHelper.js";
 
 const UTR_CURRENCIES = ["INR", "BDT"];
-const PHONE_CURRENCIES = ["INR", "BDT", "MYR", "NPR", "PKR"];
 
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -65,14 +64,23 @@ class DepositService {
     }
 
     getPhoneNumber(currency, bankCode) {
-        if (PHONE_CURRENCIES.includes(currency))
-        return randomPhoneNumber(currency.toLowerCase());
-        if (currency === "MMK" && bankCode === "WAVEPAY") {
-            const phone = randomMyanmarPhoneNumber();
-            logger.info(`Phone Number WavePay: ${phone}`);
-            return phone;
+        switch (currency) {
+            case "INR":
+            case "BDT":
+            case "MYR":
+            case "NPR":
+            case "PKR":
+                return randomPhoneNumber(currency.toLowerCase());
+            case "MMK":
+                if (bankCode === "WAVEPAY") {
+                    const phone = randomMyanmarPhoneNumber();
+                    logger.info(`Phone Number WavePay: ${phone}`);
+                    return phone;
+                }
+                return "";
+            default:
+                return "";
         }
-        return "";
     }
 
     async buildPayload(config, tx, userInfo) {
@@ -90,75 +98,72 @@ class DepositService {
             ip_address: tx.ip,
             ...(tx.bankCode && { bank_code: tx.bankCode }),
             ...(tx.phone && { phone: tx.phone }),
-            ...(tx.currency === "THB" && {
-                depositor_name: await getRandomName('th', true),
-                depositor_account_number: userInfo.accountNumber,
-            }),
             callback_url: config.callbackURL,
         };
 
-        if (tx.currency === "THB") {
-            const depositorBank = await this.ask("Masukkan Depositor Bank: ");
-            if (!/^[a-z0-9A-Z]+$/.test(depositorBank))
-                throw new Error("Depositor Bank must contain only letters");
+        switch (tx.currency) {
+            case "THB": {
+                const depositorBank = await this.ask("Masukkan Depositor Bank: ");
+                if (!/^[a-z0-9A-Z]+$/.test(depositorBank))
+                    throw new Error("Depositor Bank must contain only letters");
+
+                basePayload.depositor_name = await getRandomName('th', true);
+                basePayload.depositor_account_number = userInfo.accountNumber;
                 basePayload.depositor_bank = depositorBank;
 
-            // basePayload.last_deposit_date = new Date().toISOString().slice(0, 10);
-            // basePayload.last_register_date = registeredDate();
-            // basePayload.total_deposit_amount = Math.max(tx.amount * 100, 100000);
-            // basePayload.total_turnover_amount = Math.max(tx.amount * 100, 300000);
-        }
+                // basePayload.last_deposit_date = new Date().toISOString().slice(0, 10);
+                // basePayload.last_register_date = registeredDate();
+                // basePayload.total_deposit_amount = Math.max(tx.amount * 100, 100000);
+                // basePayload.total_turnover_amount = Math.max(tx.amount * 100, 300000);
+                break;
+            }
+            case "JPY":
+                basePayload.depositor_name = await getRandomName('jp', true);
+                break;
+            case "VND":
+                basePayload.random_bank_code = "OBT";
+                break;
+            case "NPR": {
+                const depositorBank = await this.ask("Masukkan Depositor Bank: ");
+                if (!/^[a-z0-9A-Z]+$/.test(depositorBank))
+                    throw new Error("Depositor Bank must contain only letters");
 
-        if (tx.currency === "JPY") {
-            basePayload.depositor_name = await getRandomName('jp', true);
+                basePayload.bank_code = "FONEPAY";
+                basePayload.depositor_bank_code = depositorBank;
+                basePayload.depositor_name = await getRandomName();
+                basePayload.depositor_account_number = userInfo.accountNumber;
+                break;
+            }
+            case "KRW":
+                basePayload.depositor_name = await getRandomName('kr', true);
+                basePayload.depositor_account_number = userInfo.accountNumber;
+                break;
+            case "IDR":
+                basePayload.depositor_name = userInfo.data.name;
+                basePayload.phone = await randomPhoneNumber('idr');
+                basePayload.email = userInfo.data.email;
+                break;
+            case "MYR":
+                basePayload.email = userInfo.data.email;
+                break;
+            // Only for Erfolg provider
+            // case "INR": {
+            //     const email = `${userInfo.name.toLowerCase().replace(/\s/g, "")}@tank.com`;
+            //     Object.assign(basePayload, {
+            //         product_name: "tofu",
+            //         depositor_name: await getRandomName(),
+            //         email,
+            //         phone: "9876373331",
+            //         depositor_city: "Mumbai",
+            //         depositor_country: "India",
+            //         depositor_zip_code: "81818",
+            //         depositor_pan_number: "HWULX6881T",
+            //         depositor_address: "mumbai",
+            //         depositor_merchant_url: "https://x.com"
+            //     });
+            //     break;
+            // }
         }
-
-        if (tx.currency === "VND") {
-            basePayload.random_bank_code = "OBT";
-        }
-
-        if (tx.currency === "NPR") {
-            const depositorBank = await this.ask("Masukkan Depositor Bank: ");
-            if (!/^[a-z0-9A-Z]+$/.test(depositorBank))
-                throw new Error("Depositor Bank must contain only letters");
-            
-            basePayload.bank_code = "FONEPAY";
-            basePayload.depositor_bank_code = depositorBank;
-            basePayload.depositor_name = await getRandomName();
-            basePayload.depositor_account_number = userInfo.accountNumber;
-        }
-
-        if (tx.currency === "KRW") {
-            basePayload.depositor_name = await getRandomName('kr', true);
-            basePayload.depositor_account_number = userInfo.accountNumber
-        }
-
-        if (tx.currency === "IDR") {
-            basePayload.depositor_name = userInfo.data.name;
-            basePayload.phone = await randomPhoneNumber('idr');
-            basePayload.email = userInfo.data.email;
-        }
-
-        if (tx.currency === "MYR") {
-            basePayload.email = userInfo.data.email;
-        }
-
-        // Only for Erfolg provider
-        // if (tx.currency === "INR") {
-        //     const email = `${userInfo.name.toLowerCase().replace(/\s/g, "")}@tank.com`;
-        //     Object.assign(basePayload, {
-        //         product_name: "tofu",
-        //         depositor_name: await getRandomName(),
-        //         email,
-        //         phone: "9876373331",
-        //         depositor_city: "Mumbai",
-        //         depositor_country: "India",
-        //         depositor_zip_code: "81818",
-        //         depositor_pan_number: "HWULX6881T",
-        //         depositor_address: "mumbai",
-        //         depositor_merchant_url: "https://x.com"
-        //     });
-        // }        
 
         return Object.entries(basePayload)
             .map(([k, v]) => {
@@ -354,16 +359,20 @@ class DepositService {
             logger.warn("Pay URL tetap tidak ditemukan dalam response.");
         }
 
-        if (UTR_CURRENCIES.includes(currency)) {
-            const wantUTR = await this.askYesNo("Input UTR?");
-            if (wantUTR) await this.submitUTR(currency, transactionCode, url);
-            else logger.info("Skip Submit UTR.");
-        }
-
-        if (currency === "MMK") {
-            const wantProof = await this.askYesNo("Submit Proof?");
-            if (wantProof) await this.submitProof(transactionCode, config, url);
-            else logger.info("Skip Submit Proof.");
+        switch (currency) {
+            case "INR":
+            case "BDT": {
+                const wantUTR = await this.askYesNo("Input UTR?");
+                if (wantUTR) await this.submitUTR(currency, transactionCode, url);
+                else logger.info("Skip Submit UTR.");
+                break;
+            }
+            case "MMK": {
+                const wantProof = await this.askYesNo("Submit Proof?");
+                if (wantProof) await this.submitProof(transactionCode, config, url);
+                else logger.info("Skip Submit Proof.");
+                break;
+            }
         }
 
         return result;

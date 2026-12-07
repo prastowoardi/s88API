@@ -9,8 +9,6 @@ import { getSupportedCurrencies, validateCurrency as validateCurrencyHelper } fr
 import open from "open";
 import { register } from 'module';
 
-const PHONE_CURRENCIES = ["INR", "BDT", "MYR"];
-
 class DepositV2Service {
     constructor() {
         this.rl = readline.createInterface({
@@ -50,15 +48,21 @@ class DepositV2Service {
     }
 
     getPhone(currency, bankCode) {
-        if (PHONE_CURRENCIES.includes(currency)) {
-            return randomPhoneNumber(currency.toLowerCase());
+        switch (currency) {
+            case "INR":
+            case "BDT":
+            case "MYR":
+                return randomPhoneNumber(currency.toLowerCase());
+            case "MMK":
+                if (bankCode === "WAVEPAY") {
+                    const phone = randomMyanmarPhoneNumber();
+                    logger.info(`📱 WavePay Phone: ${phone}`);
+                    return phone;
+                }
+                return "";
+            default:
+                return "";
         }
-        if (currency === "MMK" && bankCode === "WAVEPAY") {
-            const phone = randomMyanmarPhoneNumber();
-            logger.info(`📱 WavePay Phone: ${phone}`);
-            return phone;
-        }
-        return "";
     }
 
     async buildPayload(config, tx, user) {
@@ -78,49 +82,48 @@ class DepositV2Service {
             callback_url: config.callbackURL,
         };
 
-        // THB Only
-        if (tx.currency === "THB") {
-            const depositorBank = await this.ask("Masukkan Depositor Bank: ");
-            if (!/^[a-z0-9A-Z]+$/.test(depositorBank)) {
-                throw new Error("Depositor Bank must contain only letters");
+        switch (tx.currency) {
+            case "THB": {
+                const depositorBank = await this.ask("Masukkan Depositor Bank: ");
+                if (!/^[a-z0-9A-Z]+$/.test(depositorBank)) {
+                    throw new Error("Depositor Bank must contain only letters");
+                }
+
+                Object.assign(payload, {
+                    depositor_bank: depositorBank,
+                    depositor_name: user.data.name,
+                    depositor_account_number: user.accountNumber,
+                    // last_deposit_date: new Date().toISOString().slice(0, 10),
+                    // last_register_date: registeredDate(),
+                    // total_deposit_amount: Math.max(tx.amount * 100, 100000),
+                    // total_turnover_amount: Math.max(tx.amount * 100, 300000),
+                });
+                break;
             }
-
-            Object.assign(payload, {
-                depositor_bank: depositorBank,
-                depositor_name: user.data.name,
-                depositor_account_number: user.accountNumber,
-                // last_deposit_date: new Date().toISOString().slice(0, 10),
-                // last_register_date: registeredDate(),
-                // total_deposit_amount: Math.max(tx.amount * 100, 100000),
-                // total_turnover_amount: Math.max(tx.amount * 100, 300000),
-            });
+            case "MYR":
+                payload.email = user.data.email;
+                break;
+            case "IDR":
+                payload.depositor_name = user.data.name;
+                payload.phone = await randomPhoneNumber('idr');
+                payload.email = user.data.email;
+                break;
+            // Only for Erfolg provider
+            // case "INR":
+            //     Object.assign(payload, {
+            //         product_name: "pillow",
+            //         depositor_name: await getRandomName(),
+            //         email: "pillow@mail.com",
+            //         phone: "9876371231",
+            //         depositor_city: "Mumbai",
+            //         depositor_country: "India",
+            //         depositor_zip_code: "21323",
+            //         depositor_pan_number: "HWULX6881T",
+            //         depositor_address: "mumbai",
+            //         depositor_merchant_url: "https://aa.com"
+            //     });
+            //     break;
         }
-
-        if (tx.currency === "MYR") {
-            payload.email = user.data.email;
-        }
-
-        if (tx.currency === "IDR") {
-            payload.depositor_name = user.data.name;
-            payload.phone = await randomPhoneNumber('idr');
-            payload.email = user.data.email;
-        }
-
-        // Only for Erfolg provider
-        // if (tx.currency === "INR") {
-        //     Object.assign(payload, {
-        //         product_name: "pillow",
-        //         depositor_name: await getRandomName(),
-        //         email: "pillow@mail.com",
-        //         phone: "9876371231",
-        //         depositor_city: "Mumbai",
-        //         depositor_country: "India",
-        //         depositor_zip_code: "21323",
-        //         depositor_pan_number: "HWULX6881T",
-        //         depositor_address: "mumbai",
-        //         depositor_merchant_url: "https://aa.com"
-        //     });
-        // }
 
         // return new URLSearchParams(payload).toString();
         return Object.entries(payload)
