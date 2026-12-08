@@ -236,15 +236,15 @@ export async function getBalance({ currency = null, config = null, startDate = n
   logger.info(`   Merchant Code : ${cfg.merchantCode}`);
   logger.info(`   Currency      : ${cfg.currency}`);
 
-  // Format yang didukung:
-  // 1. `merchant_code=${cfg.merchantCode}&start_date=${effectiveStartDate}&end_date=${effectiveEndDate}`
-  // 2. `merchant_code=${cfg.merchantCode}` (form-urlencoded style)
-  // 3. `${cfg.merchantCode}` (plain string)
-  const formats = [
-    `merchant_code=${cfg.merchantCode}&start_date=${effectiveStartDate}&end_date=${effectiveEndDate}`,
-    `merchant_code=${cfg.merchantCode}`,
-    cfg.merchantCode,
-  ];
+  const formWithDates = `merchant_code=${cfg.merchantCode}&start_date=${effectiveStartDate}&end_date=${effectiveEndDate}`;
+  const formMerchantCode = `merchant_code=${cfg.merchantCode}`;
+
+  const logRequestDetails = (url, method, rawPayload, encryptedPayload) => {
+    logger.info(`   URL                      : ${url}`);
+    logger.info(`   Method                   : ${method}`);
+    logger.info(`   Payload (Before Encrypt) : ${rawPayload}`);
+    logger.info(`   Payload (After Encrypt)  : ${encryptedPayload}`);
+  };
 
   const baseUrls = getAvailableBaseUrls(cfg);
   let lastResponse = null;
@@ -259,13 +259,18 @@ export async function getBalance({ currency = null, config = null, startDate = n
     const isPostDomain = ["singha", "paybo", "xyz"].some((keyword) => lowerUrl.includes(keyword));
     const preferredMethod = isPostDomain ? "POST" : "GET";
 
+    // S88 production (non-staging/non-uat/non-apex) menerima plain merchantCode terlebih dahulu,
+    // sedangkan Singha/PayBO/Staging menerima format dengan start_date & end_date lebih dulu.
+    const isS88ProdDomain = !isPostDomain &&
+      !["staging", "uat", "apex"].some((kw) => lowerUrl.includes(kw)) &&
+      ["s88", "octo", "rubik", "masala"].some((kw) => lowerUrl.includes(kw));
+
+    const formats = isS88ProdDomain
+      ? [cfg.merchantCode, formMerchantCode, formWithDates]
+      : [formWithDates, formMerchantCode, cfg.merchantCode];
+
     for (const raw of formats) {
       const encrypted = encryptDecrypt("encrypt", raw, cfg.merchantAPI, cfg.secretKey);
-
-      logger.info(`   URL                      : ${url}`);
-      logger.info(`   Method                   : ${preferredMethod}`);
-      logger.info(`   Payload (Before Encrypt) : ${raw}`);
-      logger.info(`   Payload (After Encrypt)  : ${encrypted}`);
 
       const sendBalanceRequest = async (method) => {
         const reqConfig = {
@@ -307,8 +312,9 @@ export async function getBalance({ currency = null, config = null, startDate = n
           payloadAfterEncrypt: encrypted,
         };
 
-        // Jika response sukses (200), return hasil
+        // Jika response sukses (200), log detail sekali lalu return hasil
         if (response.status === 200 && response.data) {
+          logRequestDetails(url, usedMethod, raw, encrypted);
           return lastResponse;
         }
 
@@ -320,6 +326,15 @@ export async function getBalance({ currency = null, config = null, startDate = n
         logger.warn(`⚠️ [${baseUrl}] Gagal request (${err.message}), mencoba opsi lain...`);
       }
     }
+  }
+
+  if (lastResponse) {
+    logRequestDetails(
+      lastResponse.url,
+      lastResponse.method,
+      lastResponse.payloadBeforeEncrypt,
+      lastResponse.payloadAfterEncrypt
+    );
   }
 
   return lastResponse;
