@@ -194,6 +194,10 @@ class regularPayout {
       logger.info(`🇯🇵  JPY Branch: ${enhancedPayload.branch_name} (${enhancedPayload.branch_code})`);
     }
 
+    if (currency === "PKR") {
+      enhancedPayload.phone_number = randomPhoneNumber("pkr");
+    }
+
     return utils.sanitizePayload(enhancedPayload);
   }
 

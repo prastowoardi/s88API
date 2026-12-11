@@ -36,7 +36,6 @@ class DepositV2Service {
     }
 
     validateBankCode(code) {
-        if (!/^[a-zA-Z0-9]+$/.test(code)) throw new Error("Bank Code must contain only letters and numbers");
         return code;
     }
 

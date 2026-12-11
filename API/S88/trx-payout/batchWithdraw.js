@@ -9,7 +9,7 @@ import { payoutConfigMap, getPayoutConfig } from "../../helpers/payoutConfigMap.
 import { encryptDecrypt, getRandomName, getAccountNumber, getRandomIP } from "../../helpers/utils.js";
 import * as AllConfigs from "../../Config/config.js";
 import { getValidIFSC } from "../../helpers/payoutHelper.js";
-import { retryOperation, sleep, randomAmount } from "../../helpers/common.js";
+import { retryOperation, sleep, randomAmount, randomPhoneNumber } from "../../helpers/common.js";
 import { fakerJA } from "@faker-js/faker";
 
 const SUPPORTED_CURRENCIES = Object.keys(payoutConfigMap);
@@ -104,7 +104,7 @@ function buildPayload(userID, currency, amount, transactionCode, name, options =
     case 'PKR':
       return { ...basePayload,
         bank_code: options.bankCode,
-        phone_number: config.bankAccount
+        phone_number: randomPhoneNumber("pkr")
       };
     case 'JPY':
       return {
@@ -305,7 +305,7 @@ async function batchPayout() {
           userID: randomUUID(),
           currency: cur,
           amount: currentAmount,
-          transactionCode: `TEST-BATCH-WD-${cur}-${lastWithdrawTimestamp}-${String(i).padStart(4, '0')}`,
+          transactionCode: `TEST-WD-${lastWithdrawTimestamp}`,
           name: names[i],
           options
         });
