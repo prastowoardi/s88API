@@ -488,11 +488,6 @@ class BatchDepositV4Service {
                 if (codes.length === 0) {
                     throw new Error(`Bank Code untuk ${currency} wajib diisi.`);
                 }
-                codes.forEach(c => {
-                    if (!/^[a-zA-Z0-9]+$/.test(c)) {
-                        throw new Error(`Bank Code '${c}' untuk ${currency} hanya boleh huruf/angka.`);
-                    }
-                });
                 this.userBankCodes[currency] = codes;
             }
         }
