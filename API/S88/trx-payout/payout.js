@@ -23,6 +23,7 @@ const BANK_CONFIG = {
   VND: { bank_account_number: "111111" },
   INR: { bank_account_number: `${getAccountNumber(6)}` },
   PKR: { bank_account_number: `03${getAccountNumber(9)}` },
+  BDT: { bank_account_number: `01234567393` },
 };
 
 const validators = {

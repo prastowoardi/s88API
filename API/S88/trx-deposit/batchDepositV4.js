@@ -11,10 +11,11 @@ import { getSupportedCurrencies, validateCurrency } from "../../helpers/currency
 
 const AVAILABLE_CURRENCIES = ["INR", "VND", "BDT", "MMK", "BRL", "IDR", "THB", "MXN", "KRW", "PHP", "HKD", "KHR", "MYR", "JPY", "PKR", "NPR"];
 const UTR_CURRENCIES = ["INR", "BDT"];
-const MAX_CONCURRENT_REQUESTS = 10;
+const MAX_CONCURRENT_REQUESTS = 5;
 const REQUEST_TIMEOUT = 45000; // 45 seconds
 const RETRY_ATTEMPTS = 3;
 const RETRY_DELAY = 1000; // 1 second base delay
+const REQUEST_DELAY = 3000; // 3 seconds delay between batches
 
 class BatchDepositV4Service {
     constructor() {
@@ -415,19 +416,24 @@ class BatchDepositV4Service {
         logger.info(`Progress: ${completed}/${total} (${percentage}%) | Success: ${this.stats.success} | Failed: ${this.stats.failed} | ETA: ${Math.round(eta/1000)}s`);
     }
 
-    async processBatch(tasks, maxConcurrency = MAX_CONCURRENT_REQUESTS) {
+    async processBatch(tasks, maxConcurrency = MAX_CONCURRENT_REQUESTS, delayMs = REQUEST_DELAY) {
         const results = [];
-        
+
         for (let i = 0; i < tasks.length; i += maxConcurrency) {
             const batch = tasks.slice(i, i + maxConcurrency);
             const batchPromises = batch.map(task => task());
-            
+
             const batchResults = await Promise.allSettled(batchPromises);
             results.push(...batchResults);
-            
-            this.updateProgress(Math.min(i + maxConcurrency, tasks.length), tasks.length);
+
+            const completed = Math.min(i + maxConcurrency, tasks.length);
+            this.updateProgress(completed, tasks.length);
+
+            if (completed < tasks.length) {
+                await this.delay(delayMs);
+            }
         }
-        
+
         return results;
     }
 
