@@ -22,7 +22,7 @@ const BANK_CONFIG = {
   THB: { bank_name: "Siam Commercial Bank" },
   VND: { bank_account_number: "111111" },
   INR: { bank_account_number: `${getAccountNumber(6)}` },
-  PKR: { bank_account_number: `03${getAccountNumber(9)}` },
+  PKR: { bank_account_number: `${randomPhoneNumber("pkr")}` },
   BDT: { bank_account_number: `01234567393` },
 };
 
@@ -166,10 +166,6 @@ class regularPayout {
       enhancedPayload.bank_account_number = BANK_CONFIG[currency]?.bank_account_number || "2206491508";
     }
 
-    if (currency === "PKR") {
-      enhancedPayload.phone_number = BANK_CONFIG.PKR.bank_account_number;
-    }
-
     if (currency === "IDR") {
       enhancedPayload.phone_number = randomPhoneNumber("idr");
     }
@@ -197,6 +193,9 @@ class regularPayout {
 
     if (currency === "PKR") {
       enhancedPayload.phone_number = randomPhoneNumber("pkr");
+      if (!BANK_CONFIG.PKR?.bank_account_number) {
+        delete enhancedPayload.bank_account_number;
+      }
     }
 
     return utils.sanitizePayload(enhancedPayload);
