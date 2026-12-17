@@ -29,6 +29,9 @@ async function main() {
   const statusChoice = await select("Pilih filter status:", statusChoices);
   const statusFilter = statusChoice === "ALL" ? null : statusChoice;
 
+  const transactionTypeInput = await ask("Masukkan transaction_type (default: all): ", "all");
+  const transactionType = transactionTypeInput || "all";
+
   let currentPage = 1;
 
   while (true) {
@@ -37,6 +40,7 @@ async function main() {
         startDate,
         endDate,
         status: statusFilter,
+        transaction_type: transactionType,
         page: currentPage,
         currency,
       });
@@ -57,6 +61,16 @@ async function main() {
 
       if (resData && (resData.success === true || result.status === 200)) {
         logger.info(`✅ Status Request: Berhasil`);
+
+        if (Array.isArray(result.workingEndpoints) && result.workingEndpoints.length > 0) {
+          console.log(`\n✅ Endpoint /transactions/ yang bisa (${result.workingEndpoints.length}):`);
+          result.workingEndpoints.forEach((ep, idx) => {
+            console.log(`  [${idx + 1}] ${ep.url} (HTTP ${ep.status})`);
+            console.log(`      cURL (Postman):\n${ep.curl}`);
+          });
+        } else if (result.curl) {
+          console.log(`\ncURL (Postman):\n${result.curl}`);
+        }
 
         if (resData.current_page) {
           console.log(`Halaman     : ${resData.current_page} (Per halaman: ${resData.per_page || "-"})`);

@@ -345,15 +345,17 @@ export async function getBalance({ currency = null, config = null, startDate = n
  * GET /api/v1/transaction/{{merchant_code}}
  *
  * Parameters inside encrypted key:
- * - start_date (Y, MM/DD/YYYY HH:mm in UTC+8, max range 3 days)
- * - end_date   (Y, MM/DD/YYYY HH:mm in UTC+8, max range 3 days)
- * - status     (N, pending / completed / failed / processing)
- * - page       (N, integer >= 1)
+ * - start_date       (Y, MM/DD/YYYY HH:mm in UTC+8, max range 3 days)
+ * - end_date         (Y, MM/DD/YYYY HH:mm in UTC+8, max range 3 days)
+ * - status           (N, pending / completed / failed / processing)
+ * - transaction_type (N, default: all)
+ * - page             (N, integer >= 1)
  *
  * @param {Object} params
  * @param {string} params.startDate
  * @param {string} params.endDate
  * @param {string} [params.status]
+ * @param {string} [params.transaction_type="all"]
  * @param {number} [params.page=1]
  * @param {string} [params.currency]
  * @param {Object} [params.config]
@@ -363,6 +365,8 @@ export async function getTransactionList({
   startDate,
   endDate,
   status = null,
+  transaction_type,
+  transactionType,
   page = 1,
   currency = null,
   config = null,
@@ -379,11 +383,18 @@ export async function getTransactionList({
   const fromDate = normalizeToDMY(startDate);
   const toDate = normalizeToDMY(endDate);
 
+  const rawTransactionType = transaction_type !== undefined ? transaction_type : transactionType;
+  const resolvedTransactionType =
+    rawTransactionType !== undefined && rawTransactionType !== null && String(rawTransactionType).trim() !== ""
+      ? String(rawTransactionType).trim()
+      : "all";
+
   const jsonPayload = {
     from_date: fromDate,
     to_date: toDate,
     start_date: startDate.trim(),
     end_date: endDate.trim(),
+    transaction_type: resolvedTransactionType,
   };
 
   if (status && status.trim() && status.trim().toUpperCase() !== "ALL") {
@@ -401,6 +412,7 @@ export async function getTransactionList({
   const paramsList = [
     `start_date=${startDate.trim()}`,
     `end_date=${endDate.trim()}`,
+    `transaction_type=${resolvedTransactionType}`,
   ];
 
   if (status && status.trim() && status.trim().toUpperCase() !== "ALL") {
@@ -417,6 +429,7 @@ export async function getTransactionList({
   logger.info(`📋 Fetching Transaction List`);
   logger.info(`   Merchant Code            : ${cfg.merchantCode}`);
   logger.info(`   Currency                 : ${cfg.currency}`);
+  logger.info(`   Transaction Type         : ${resolvedTransactionType}`);
   logger.info(`   Page                     : ${page || 1}`);
   logger.info(`   Payload (Before Encrypt) : ${rawJson}`);
   logger.info(`   Payload (After Encrypt)  : ${encryptedJson}`);
@@ -429,86 +442,160 @@ export async function getTransactionList({
     { key: encryptedQuery, raw: rawQuery },
   ];
 
+  const buildCurl = (targetUrl) => `curl --location '${targetUrl}'`;
+
+  const sendCandidateRequest = async (endpoint, baseUrl, candidate) => {
+    const fullUrl = `${endpoint}?key=${candidate.key}`;
+    const curlCommand = buildCurl(fullUrl);
+
+    try {
+      const startTime = Date.now();
+      const response = await axios({
+        method: "GET",
+        url: fullUrl,
+        headers: {
+          "Content-Type": "application/json",
+        },
+        data: { key: candidate.key },
+        validateStatus: () => true,
+      });
+      const durationMs = Date.now() - startTime;
+
+      return {
+        ok: true,
+        result: {
+          status: response.status,
+          statusText: response.statusText || (response.status === 200 ? "OK" : ""),
+          data: response.data,
+          url: endpoint,
+          baseUrl,
+          fullUrl,
+          method: "GET",
+          headers: { "Content-Type": "application/json" },
+          durationMs,
+          page: page || 1,
+          rawParams: candidate.raw,
+          payloadBeforeEncrypt: candidate.raw,
+          payloadAfterEncrypt: candidate.key,
+          curl: curlCommand,
+        },
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        error: err,
+        result: {
+          status: 500,
+          statusText: "Internal Error",
+          data: { success: false, message: err.message },
+          url: endpoint,
+          baseUrl,
+          fullUrl,
+          method: "GET",
+          headers: { "Content-Type": "application/json" },
+          durationMs: 0,
+          page: page || 1,
+          rawParams: candidate.raw,
+          payloadBeforeEncrypt: candidate.raw,
+          payloadAfterEncrypt: candidate.key,
+          curl: curlCommand,
+        },
+      };
+    }
+  };
+
   let lastResponse = null;
+  let preferredErrorResponse = null;
+
+  const isDomainUnauthorized = (resData) =>
+    String(resData?.message || resData?.error || "").toLowerCase().includes("unauthorized");
+
+  // 1. /api/v1/transaction/: tetap seperti biasa (berhenti pada baseUrl pertama yang berhasil)
+  for (const baseUrl of baseUrls) {
+    const endpoint = `${baseUrl}/api/v1/transaction/${cfg.merchantCode}`;
+
+    for (const p of payloadCandidates) {
+      const attempt = await sendCandidateRequest(endpoint, baseUrl, p);
+      lastResponse = attempt.result;
+
+      if (!attempt.ok) {
+        logger.warn(`⚠️ [${baseUrl}] Gagal request (${attempt.error.message}), mencoba domain lain...`);
+        continue;
+      }
+
+      const { status, data: resData } = lastResponse;
+
+      if (status === 200 && (resData?.success === true || Array.isArray(resData?.data))) {
+        return lastResponse;
+      }
+
+      if (!preferredErrorResponse && !isDomainUnauthorized(resData)) {
+        preferredErrorResponse = lastResponse;
+      }
+
+      if (isUnauthorizedResponse(status, resData) || status === 404) {
+        logger.warn(`⚠️ [${baseUrl}] Domain/endpoint belum diizinkan (${resData?.message || `HTTP ${status}`}), mencoba domain/endpoint lain...`);
+        continue;
+      }
+
+      if (status === 200) {
+        return lastResponse;
+      }
+    }
+  }
+
+  // 2. /api/v1/transactions/: cek semua baseUrl yang tersedia dan tampilkan hanya yang berhasil
+  const workingResponses = [];
+  let fallback200Response = null;
 
   for (const baseUrl of baseUrls) {
-    const endpoints = [
-      `${baseUrl}/api/v1/transaction/${cfg.merchantCode}`,
-      `${baseUrl}/api/v1/transactions/${cfg.merchantCode}`,
-    ];
+    const endpoint = `${baseUrl}/api/v1/transactions/${cfg.merchantCode}`;
 
-    for (const endpoint of endpoints) {
-      for (const p of payloadCandidates) {
-        const fullUrl = `${endpoint}?key=${p.key}`;
+    for (const p of payloadCandidates) {
+      const attempt = await sendCandidateRequest(endpoint, baseUrl, p);
+      lastResponse = attempt.result;
 
-        try {
-          const startTime = Date.now();
-          const response = await axios({
-            method: "GET",
-            url: fullUrl,
-            headers: {
-              "Content-Type": "application/json",
-            },
-            data: { key: p.key },
-            validateStatus: () => true,
-          });
-          const durationMs = Date.now() - startTime;
+      if (!attempt.ok) {
+        continue;
+      }
 
-          const resData = response.data;
-          lastResponse = {
-            status: response.status,
-            statusText: response.statusText || (response.status === 200 ? "OK" : ""),
-            data: resData,
-            url: endpoint,
-            baseUrl,
-            fullUrl,
-            method: "GET",
-            headers: { "Content-Type": "application/json" },
-            durationMs,
-            page: page || 1,
-            rawParams: p.raw,
-            payloadBeforeEncrypt: p.raw,
-            payloadAfterEncrypt: p.key,
-          };
+      const { status, data: resData } = lastResponse;
+      if (!preferredErrorResponse && !isDomainUnauthorized(resData)) {
+        preferredErrorResponse = lastResponse;
+      }
 
-          // Jika response sukses (200 dan success: true), langsung kembalikan hasil
-          if (response.status === 200 && (resData?.success === true || Array.isArray(resData?.data))) {
-            logger.info(`✅ Berhasil terhubung ke domain: ${baseUrl}`);
-            return lastResponse;
-          }
-
-          // Jika unauthorized domain atau 401/403/404, log warning dan coba domain/endpoint berikutnya
-          if (isUnauthorizedResponse(response.status, resData) || response.status === 404) {
-            logger.warn(`⚠️ [${baseUrl}] Domain/endpoint belum diizinkan (${resData?.message || `HTTP ${response.status}`}), mencoba domain/endpoint lain...`);
-            continue;
-          }
-
-          if (response.status === 200) {
-            return lastResponse;
-          }
-        } catch (err) {
-          logger.warn(`⚠️ [${baseUrl}] Gagal request (${err.message}), mencoba domain lain...`);
-          lastResponse = {
-            status: 500,
-            statusText: "Internal Error",
-            data: { success: false, message: err.message },
-            url: endpoint,
-            baseUrl,
-            fullUrl,
-            method: "GET",
-            headers: { "Content-Type": "application/json" },
-            durationMs: 0,
-            page: page || 1,
-            rawParams: p.raw,
-            payloadBeforeEncrypt: p.raw,
-            payloadAfterEncrypt: p.key,
-          };
+      if (status === 200 && !isUnauthorizedResponse(status, resData)) {
+        if (resData?.success === true || Array.isArray(resData?.data)) {
+          workingResponses.push(lastResponse);
+          break;
+        }
+        if (!fallback200Response && typeof resData === "object" && resData !== null) {
+          fallback200Response = lastResponse;
         }
       }
     }
   }
 
-  return lastResponse;
+  if (workingResponses.length > 0) {
+    logger.info(`✅ Base URL yang bisa untuk /api/v1/transactions/${cfg.merchantCode} (${workingResponses.length}):`);
+    workingResponses.forEach((item, idx) => {
+      logger.info(`   [${idx + 1}] ${item.baseUrl} (${item.url})`);
+    });
+
+    const primary = workingResponses[0];
+    return {
+      ...primary,
+      workingEndpoints: workingResponses.map((item) => ({
+        baseUrl: item.baseUrl,
+        url: item.url,
+        fullUrl: item.fullUrl,
+        status: item.status,
+        curl: item.curl,
+      })),
+    };
+  }
+
+  return fallback200Response || preferredErrorResponse || lastResponse;
 }
 
 export default {
