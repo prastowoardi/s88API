@@ -342,7 +342,7 @@ export async function getBalance({ currency = null, config = null, startDate = n
 
 /**
  * Get Transaction List (S88 / Singhapay / Apexpay)
- * GET /api/v1/transaction/{{merchant_code}}
+ * GET /api/v1/transactions/{{merchant_code}}
  *
  * Parameters inside encrypted key:
  * - start_date       (Y, MM/DD/YYYY HH:mm in UTC+8, max range 3 days)
@@ -510,9 +510,11 @@ export async function getTransactionList({
   const isDomainUnauthorized = (resData) =>
     String(resData?.message || resData?.error || "").toLowerCase().includes("unauthorized");
 
-  // 1. /api/v1/transaction/: tetap seperti biasa (berhenti pada baseUrl pertama yang berhasil)
+  const isNoTransactionsResponse = (resData) =>
+    String(resData?.message || "").toLowerCase().includes("no transactions found");
+
   for (const baseUrl of baseUrls) {
-    const endpoint = `${baseUrl}/api/v1/transaction/${cfg.merchantCode}`;
+    const endpoint = `${baseUrl}/api/v1/transactions/${cfg.merchantCode}`;
 
     for (const p of payloadCandidates) {
       const attempt = await sendCandidateRequest(endpoint, baseUrl, p);
@@ -526,6 +528,10 @@ export async function getTransactionList({
       const { status, data: resData } = lastResponse;
 
       if (status === 200 && (resData?.success === true || Array.isArray(resData?.data))) {
+        return lastResponse;
+      }
+
+      if (isNoTransactionsResponse(resData)) {
         return lastResponse;
       }
 
@@ -544,58 +550,7 @@ export async function getTransactionList({
     }
   }
 
-  // 2. /api/v1/transactions/: cek semua baseUrl yang tersedia dan tampilkan hanya yang berhasil
-  const workingResponses = [];
-  let fallback200Response = null;
-
-  for (const baseUrl of baseUrls) {
-    const endpoint = `${baseUrl}/api/v1/transactions/${cfg.merchantCode}`;
-
-    for (const p of payloadCandidates) {
-      const attempt = await sendCandidateRequest(endpoint, baseUrl, p);
-      lastResponse = attempt.result;
-
-      if (!attempt.ok) {
-        continue;
-      }
-
-      const { status, data: resData } = lastResponse;
-      if (!preferredErrorResponse && !isDomainUnauthorized(resData)) {
-        preferredErrorResponse = lastResponse;
-      }
-
-      if (status === 200 && !isUnauthorizedResponse(status, resData)) {
-        if (resData?.success === true || Array.isArray(resData?.data)) {
-          workingResponses.push(lastResponse);
-          break;
-        }
-        if (!fallback200Response && typeof resData === "object" && resData !== null) {
-          fallback200Response = lastResponse;
-        }
-      }
-    }
-  }
-
-  if (workingResponses.length > 0) {
-    logger.info(`✅ Base URL yang bisa untuk /api/v1/transactions/${cfg.merchantCode} (${workingResponses.length}):`);
-    workingResponses.forEach((item, idx) => {
-      logger.info(`   [${idx + 1}] ${item.baseUrl} (${item.url})`);
-    });
-
-    const primary = workingResponses[0];
-    return {
-      ...primary,
-      workingEndpoints: workingResponses.map((item) => ({
-        baseUrl: item.baseUrl,
-        url: item.url,
-        fullUrl: item.fullUrl,
-        status: item.status,
-        curl: item.curl,
-      })),
-    };
-  }
-
-  return fallback200Response || preferredErrorResponse || lastResponse;
+  return preferredErrorResponse || lastResponse;
 }
 
 export default {

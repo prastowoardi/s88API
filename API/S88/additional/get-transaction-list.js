@@ -56,41 +56,19 @@ async function main() {
       if (result.payloadAfterEncrypt) {
         console.log(`Payload (After Encrypt)  : ${result.payloadAfterEncrypt}`);
       }
+      if (result.curl) {
+        console.log(`\ncURL (Postman):\n${result.curl}`);
+      }
 
       const resData = result.data;
+      const isNoTransactions =
+        String(resData?.message || "").toLowerCase().includes("no transactions found");
 
-      if (resData && (resData.success === true || result.status === 200)) {
-        logger.info(`✅ Status Request: Berhasil`);
-
-        if (Array.isArray(result.workingEndpoints) && result.workingEndpoints.length > 0) {
-          console.log(`\n✅ Endpoint /transactions/ yang bisa (${result.workingEndpoints.length}):`);
-          result.workingEndpoints.forEach((ep, idx) => {
-            console.log(`  [${idx + 1}] ${ep.url} (HTTP ${ep.status})`);
-            console.log(`      cURL (Postman):\n${ep.curl}`);
-          });
-        } else if (result.curl) {
-          console.log(`\ncURL (Postman):\n${result.curl}`);
-        }
-
-        if (resData.current_page) {
-          console.log(`Halaman     : ${resData.current_page} (Per halaman: ${resData.per_page || "-"})`);
-          if (resData.from !== undefined && resData.to !== undefined) {
-            console.log(`Menampilkan : Data ke-${resData.from} s/d ${resData.to}`);
-          }
-        }
-
+      if (resData && (resData.success === true || result.status === 200 || isNoTransactions)) {
         // Ambil data transaksi (baik berupa array maupun object map)
         let list = [];
-        if (Array.isArray(resData.data)) {
-          list = resData.data;
-        } else if (resData.data && typeof resData.data === "object") {
-          list = Object.values(resData.data).filter((item) => item && typeof item === "object");
-        }
 
         if (list.length === 0) {
-          logger.warn("⚠️ Tidak ada transaksi yang ditemukan untuk kriteria ini.");
-        } else {
-          // console.log(`Total Transaksi Ditemukan: ${list.length}`);
           list.forEach((tx, idx) => {
             console.log(`\n[${idx + 1}] Transaction Code : ${tx.transaction_code || "-"}`);
             console.log(`    Transaction No   : ${tx.transaction_no || "-"}`);
