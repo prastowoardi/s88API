@@ -1,34 +1,15 @@
 import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { validateEnvironment, getEnvConfig, getEnvVar } from './env.js';
+import {
+    validateEnvironment,
+    getEnvConfig,
+    getEnvVar,
+    ENV_FILES,
+    DEFAULT_CALLBACK_URL,
+} from './env.js';
 
-// Load environment
-const envFiles = {
-    staging: '.env_staging',
-    production: '.env_production',
-    singhapay_staging: '.env_singhaStag',
-    singhapay: '.env_singhapay',
-    apexpay_staging: '.apexpay_staging',
-    apexpay_production: '.apexpay_prod',
-    PayBO_staging: '.paybo_staging',
-    gempita_staging: '.staging_gempita',
-    staging_swftx: '.staging_swftx',
-    PayBO_production: '.paybo_production',
-    PayBO_wandpay: '.paybo_wandpay',
-    PayBO_swftx: '.paybo_swftx',
-    PayBO_rangoon: '.paybo_rangoon',
-    PayBO_demo: '.paybo_demo',
-    PayBO_commspay: '.paybo_commspay',
-    PayBO_erfolgpay: '.paybo_erfolgpay',
-    PayBO_next8: '.paybo_next8',
-    PayBO_snappay: '.paybo_snappay',
-    PayBO_mcpay: '.paybo_mcpay',
-    PayBO_flexipay: '.paybo_flexipay',
-    shadow: '.env_shadow'
-};
-
-const envFile = envFiles[process.env.NODE_ENV] || '.env_staging';
+const envFile = ENV_FILES[process.env.NODE_ENV] || '.env_staging';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 dotenv.config({ path: path.resolve(__dirname, '../../', envFile) });
@@ -89,7 +70,7 @@ export const {
     SECRET_KEY_USDT, DEPOSIT_METHOD_USDT, PAYOUT_METHOD_USDT, MERCHANT_API_KEY_USDT, MERCHANT_CODE_USDT
 } = process.env;
 
-export const CALLBACK_URL = process.env.CALLBACK_URL || "https://webhook.supermen.workers.dev/webhook";
+export const CALLBACK_URL = process.env.CALLBACK_URL || DEFAULT_CALLBACK_URL;
 
 export { envConfig };
 

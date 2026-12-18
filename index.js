@@ -2,41 +2,21 @@
 import inquirer from "inquirer";
 import fs from "fs";
 import path from "path";
-import dotenv from "dotenv";
 import { fileURLToPath } from "url";
 import { spawn } from "child_process";
-import { CALLBACK_URL } from "./API/Config/config.js";
-import { getCurrenciesFromEnvFile } from "./API/helpers/currencyHelper.js";
+import {
+  ENV_CONFIGS,
+  DEFAULT_CALLBACK_URL,
+  loadEnvFile,
+  injectMerchantVars,
+} from "./API/Config/env.js";
+import {
+  getCurrenciesFromEnvFile,
+  parseMerchantsFromEnv,
+} from "./API/helpers/currencyHelper.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-
-// Environment Configurations
-const ENV_CONFIGS = {
-  staging:             { file: ".env_staging",       label: "Seapay Staging"       },
-  production:          { file: ".env_production",    label: "Seapay Production"    },
-  singhapay_staging:   { file: ".env_singhaStag",    label: "Singhapay Staging"    },
-  singhapay:           { file: ".env_singhapay",     label: "Singhapay Production" },
-  apexpay_staging:     { file: ".apexpay_staging",   label: "Apexpay Staging"      },
-  apexpay_production:  { file: ".apexpay_prod",      label: "Apexpay Production"   },
-  PayBO_staging:       { file: ".paybo_staging",     label: "PayBO Staging"        },
-  gempita_staging:     { file: ".staging_gempita",   label: "Gempita Staging",     actions: ["payboApiEx"] },
-  staging_swftx:       { file: ".staging_swftx",     label: "Swftx Staging"        },
-  PayBO_production:    { file: ".paybo_production",  label: "PayBO Production"     },
-  PayBO_wandpay:       { file: ".paybo_wandpay",     label: "Wandpay"              },
-  PayBO_swftx:         { file: ".paybo_swftx",       label: "Swftx"                },
-  PayBO_rangoon:       { file: ".paybo_rangoon",     label: "Rangoon"              },
-  PayBO_erfolgpay:     { file: ".paybo_erfolgpay",   label: "Erfolgpay"            },
-  PayBO_commspay:      { file: ".paybo_commspay",    label: "Commspay"             },
-  PayBO_paykassma:     { file: ".paybo_paykassma",   label: "Paykassma"            },
-  PayBO_demo:          { file: ".paybo_demo",        label: "PayBO Demo"           },
-  PayBO_next8:         { file: ".paybo_next8",       label: "Next8"                },
-  PayBO_snappay:       { file: ".paybo_snappay",     label: "Gempita Production",  actions: ["payboApiEx"] },
-  PayBO_mcpay :        { file: ".paybo_mcpay",       label: "MCPay"                },
-  PayBO_myanpay:       { file: ".paybo_myanpay",     label: "Myanpay"              },
-  PayBO_payu:          { file: ".paybo_payu",        label: "PayU"                 },
-  shadow:              { file: ".env_shadow",        label: "Shadow"               },
-};
 
 
 // Script Actions
@@ -104,68 +84,6 @@ async function prompt(type, name, message, choices, extra = {}) {
   return answer;
 }
 
-function parseMerchantsFromEnv(envFilePath, currency) {
-  const lines = fs.readFileSync(envFilePath, "utf-8").split(/\r?\n/);
-  let currentMerchant = "Default Merchant";
-  const merchants = {};
-
-  for (const line of lines) {
-    const trimmed = line.trim();
-    if (!trimmed) continue;
-
-    if (trimmed.startsWith("#") || trimmed.startsWith(";")) {
-      const header = trimmed.replace(/^[#;]\s*/, "").replace(/\s+Merchant$/i, "").trim();
-      if (header && !header.startsWith("====") && !header.toLowerCase().startsWith("file:")) {
-        currentMerchant = header;
-      }
-      continue;
-    }
-
-    if (trimmed.includes("=")) {
-      const [key, ...valParts] = trimmed.split("=");
-      const cleanKey = key.trim();
-      if (cleanKey.toUpperCase().includes(`_${currency}`) || cleanKey === "SECRET_TOKEN") {
-        merchants[currentMerchant] ??= {};
-        merchants[currentMerchant][cleanKey] = valParts.join("=").trim();
-      }
-    }
-  }
-
-  return Object.fromEntries(
-    Object.entries(merchants).filter(([, vars]) =>
-      Object.keys(vars).some(k => k.includes(`MERCHANT_CODE_${currency}`))
-    )
-  );
-}
-
-function loadEnv(envPath, environment) {
-  // Bersihkan semua variabel lingkungan dari env sebelumnya agar tidak merembet antar environment
-  for (const key of Object.keys(process.env)) {
-    if (
-      key.startsWith("BASE_URL") ||
-      key.startsWith("MERCHANT_CODE") ||
-      key.startsWith("SECRET_KEY") ||
-      key.startsWith("MERCHANT_API_KEY") ||
-      key.startsWith("DEPOSIT_METHOD") ||
-      key.startsWith("PAYOUT_METHOD") ||
-      key.startsWith("SECRET_TOKEN") ||
-      key.startsWith("PMI_") ||
-      key === "CURRENT_MERCHANT" ||
-      key === "CURRENCY"
-    ) {
-      delete process.env[key];
-    }
-  }
-
-  const vars = dotenv.parse(fs.readFileSync(envPath));
-  for (const [k, v] of Object.entries(vars)) process.env[k] = v;
-  process.env.NODE_ENV = environment;
-}
-
-function injectMerchantVars(vars) {
-  for (const [k, v] of Object.entries(vars)) process.env[k] = v;
-}
-
 function runScript(scriptPath, envOverride = {}) {
   return new Promise((resolve) => {
     const child = spawn("node", [scriptPath], {
@@ -199,7 +117,7 @@ function printRunSummary(envConfig, scriptConfig, currency, selectedMerchant, ac
     }
   }
   console.log(`   Base URL        : ${process.env.BASE_URL ?? "Not set"}`);
-  console.log(`   Callback URL    : ${CALLBACK_URL ?? "Not set"}`);
+  console.log(`   Callback URL    : ${process.env.CALLBACK_URL || DEFAULT_CALLBACK_URL}`);
   console.log(`   Script          : ${scriptConfig.path}\n`);
 }
 
@@ -268,7 +186,7 @@ async function main() {
       continue;
     }
 
-    loadEnv(envPath, environment);
+    loadEnvFile(envPath, environment);
 
     const availableActions = getAvailableActions(envConfig);
 

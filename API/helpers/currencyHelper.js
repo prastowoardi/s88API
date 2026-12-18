@@ -101,3 +101,46 @@ export function validateCurrency(currency, supportedList = null) {
 
     return upper;
 }
+
+/**
+ * Mem-parse daftar merchant beserta variabel env-nya untuk currency tertentu dari file .env.
+ *
+ * @param {string} envFilePath
+ * @param {string} currency
+ * @returns {Record<string, Record<string, string>>}
+ */
+export function parseMerchantsFromEnv(envFilePath, currency) {
+    if (!envFilePath || !fs.existsSync(envFilePath) || !currency) return {};
+    const targetCurrency = String(currency).trim().toUpperCase();
+    const lines = fs.readFileSync(envFilePath, "utf-8").split(/\r?\n/);
+    let currentMerchant = "Default Merchant";
+    const merchants = {};
+
+    for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed) continue;
+
+        if (trimmed.startsWith("#") || trimmed.startsWith(";")) {
+            const header = trimmed.replace(/^[#;]\s*/, "").replace(/\s+Merchant$/i, "").trim();
+            if (header && !header.startsWith("====") && !header.toLowerCase().startsWith("file:")) {
+                currentMerchant = header;
+            }
+            continue;
+        }
+
+        if (trimmed.includes("=")) {
+            const [key, ...valParts] = trimmed.split("=");
+            const cleanKey = key.trim();
+            if (cleanKey.toUpperCase().includes(`_${targetCurrency}`) || cleanKey === "SECRET_TOKEN") {
+                merchants[currentMerchant] ??= {};
+                merchants[currentMerchant][cleanKey] = valParts.join("=").trim();
+            }
+        }
+    }
+
+    return Object.fromEntries(
+        Object.entries(merchants).filter(([, vars]) =>
+            Object.keys(vars).some((k) => k.toUpperCase().includes(`MERCHANT_CODE_${targetCurrency}`))
+        )
+    );
+}

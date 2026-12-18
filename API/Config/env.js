@@ -1,7 +1,71 @@
+import fs from "fs";
+import dotenv from "dotenv";
+
 /**
- * Environment Variable Validation
+ * Environment Variable Validation & Shared Environment Definitions
  * Ensures all required env vars are present and valid
  */
+
+export const DEFAULT_CALLBACK_URL = "https://webhook.supermen.workers.dev/webhook";
+
+export const ENV_CONFIGS = {
+  staging:             { file: ".env_staging",       label: "Seapay Staging"       },
+  production:          { file: ".env_production",    label: "Seapay Production"    },
+  singhapay_staging:   { file: ".env_singhaStag",    label: "Singhapay Staging"    },
+  singhapay:           { file: ".env_singhapay",     label: "Singhapay Production" },
+  apexpay_staging:     { file: ".apexpay_staging",   label: "Apexpay Staging"      },
+  apexpay_production:  { file: ".apexpay_prod",      label: "Apexpay Production"   },
+  PayBO_staging:       { file: ".paybo_staging",     label: "PayBO Staging"        },
+  gempita_staging:     { file: ".staging_gempita",   label: "Gempita Staging",     actions: ["payboApiEx"] },
+  staging_swftx:       { file: ".staging_swftx",     label: "Swftx Staging"        },
+  PayBO_production:    { file: ".paybo_production",  label: "PayBO Production"     },
+  PayBO_wandpay:       { file: ".paybo_wandpay",     label: "Wandpay"              },
+  PayBO_swftx:         { file: ".paybo_swftx",       label: "Swftx"                },
+  PayBO_rangoon:       { file: ".paybo_rangoon",     label: "Rangoon"              },
+  PayBO_erfolgpay:     { file: ".paybo_erfolgpay",   label: "Erfolgpay"            },
+  PayBO_commspay:      { file: ".paybo_commspay",    label: "Commspay"             },
+  PayBO_paykassma:     { file: ".paybo_paykassma",   label: "Paykassma"            },
+  PayBO_demo:          { file: ".paybo_demo",        label: "PayBO Demo"           },
+  PayBO_next8:         { file: ".paybo_next8",       label: "Next8"                },
+  PayBO_snappay:       { file: ".paybo_snappay",     label: "Gempita Production",  actions: ["payboApiEx"] },
+  PayBO_mcpay:         { file: ".paybo_mcpay",       label: "MCPay"                },
+  PayBO_myanpay:       { file: ".paybo_myanpay",     label: "Myanpay"              },
+  PayBO_payu:          { file: ".paybo_payu",        label: "PayU"                 },
+  PayBO_flexipay:      { file: ".paybo_flexipay",    label: "Flexipay"             },
+  shadow:              { file: ".env_shadow",        label: "Shadow"               },
+};
+
+export const ENV_FILES = Object.fromEntries(
+  Object.entries(ENV_CONFIGS).map(([key, cfg]) => [key, cfg.file])
+);
+
+export function loadEnvFile(envPath, environment) {
+  // Bersihkan semua variabel lingkungan dari env sebelumnya agar tidak merembet antar environment
+  for (const key of Object.keys(process.env)) {
+    if (
+      key.startsWith("BASE_URL") ||
+      key.startsWith("MERCHANT_CODE") ||
+      key.startsWith("SECRET_KEY") ||
+      key.startsWith("MERCHANT_API_KEY") ||
+      key.startsWith("DEPOSIT_METHOD") ||
+      key.startsWith("PAYOUT_METHOD") ||
+      key.startsWith("SECRET_TOKEN") ||
+      key.startsWith("PMI_") ||
+      key === "CURRENT_MERCHANT" ||
+      key === "CURRENCY"
+    ) {
+      delete process.env[key];
+    }
+  }
+
+  const vars = dotenv.parse(fs.readFileSync(envPath));
+  for (const [k, v] of Object.entries(vars)) process.env[k] = v;
+  process.env.NODE_ENV = environment;
+}
+
+export function injectMerchantVars(vars) {
+  for (const [k, v] of Object.entries(vars)) process.env[k] = v;
+}
 
 const REQUIRED_VARS = {
   production: ["BASE_URL", "NODE_ENV"],
@@ -84,6 +148,11 @@ export function getEnvVar(key, defaultValue = null) {
 }
 
 export default {
+  DEFAULT_CALLBACK_URL,
+  ENV_CONFIGS,
+  ENV_FILES,
+  loadEnvFile,
+  injectMerchantVars,
   validateEnvironment,
   getEnvConfig,
   getEnvVar,

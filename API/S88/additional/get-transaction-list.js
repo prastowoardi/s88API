@@ -67,8 +67,15 @@ async function main() {
       if (resData && (resData.success === true || result.status === 200 || isNoTransactions)) {
         // Ambil data transaksi (baik berupa array maupun object map)
         let list = [];
+        if (Array.isArray(resData.data)) {
+          list = resData.data;
+        } else if (resData.data && typeof resData.data === "object") {
+          list = Object.values(resData.data).filter((item) => item && typeof item === "object");
+        }
 
         if (list.length === 0) {
+          logger.warn("⚠️ Tidak ada transaksi yang ditemukan untuk kriteria ini.");
+        } else {
           list.forEach((tx, idx) => {
             console.log(`\n[${idx + 1}] Transaction Code : ${tx.transaction_code || "-"}`);
             console.log(`    Transaction No   : ${tx.transaction_no || "-"}`);
