@@ -380,9 +380,6 @@ export async function getTransactionList({
 
   const cfg = resolveConfig(currency, config);
 
-  const fromDate = normalizeToDMY(startDate);
-  const toDate = normalizeToDMY(endDate);
-
   const rawTransactionType = transaction_type !== undefined ? transaction_type : transactionType;
   const resolvedTransactionType =
     rawTransactionType !== undefined && rawTransactionType !== null && String(rawTransactionType).trim() !== ""
@@ -390,8 +387,6 @@ export async function getTransactionList({
       : "all";
 
   const jsonPayload = {
-    from_date: fromDate,
-    to_date: toDate,
     start_date: startDate.trim(),
     end_date: endDate.trim(),
     transaction_type: resolvedTransactionType,
@@ -426,21 +421,21 @@ export async function getTransactionList({
   const rawQuery = paramsList.join("&");
   const encryptedQuery = encryptDecrypt("encrypt", rawQuery, cfg.merchantAPI, cfg.secretKey, false);
 
+  const payloadCandidates = [
+    { key: encryptedQuery, raw: rawQuery },
+    { key: encryptedJson, raw: rawJson },
+  ];
+
   logger.info(`📋 Fetching Transaction List`);
   logger.info(`   Merchant Code            : ${cfg.merchantCode}`);
   logger.info(`   Currency                 : ${cfg.currency}`);
   logger.info(`   Transaction Type         : ${resolvedTransactionType}`);
   logger.info(`   Page                     : ${page || 1}`);
-  logger.info(`   Payload (Before Encrypt) : ${rawJson}`);
-  logger.info(`   Payload (After Encrypt)  : ${encryptedJson}`);
+  logger.info(`   Payload (Before Encrypt) : ${payloadCandidates[0].raw}`);
+  logger.info(`   Payload (After Encrypt)  : ${payloadCandidates[0].key}`);
 
   // Dapatkan seluruh BASE_URL yang tersedia di .env / config
   const baseUrls = getAvailableBaseUrls(cfg);
-
-  const payloadCandidates = [
-    { key: encryptedJson, raw: rawJson },
-    { key: encryptedQuery, raw: rawQuery },
-  ];
 
   const buildCurl = (targetUrl) => `curl --location '${targetUrl}'`;
 

@@ -34,6 +34,7 @@ const ENV_CONFIGS = {
   PayBO_snappay:       { file: ".paybo_snappay",     label: "Gempita Production",  actions: ["payboApiEx"] },
   PayBO_mcpay :        { file: ".paybo_mcpay",       label: "MCPay"                },
   PayBO_myanpay:       { file: ".paybo_myanpay",     label: "Myanpay"              },
+  PayBO_payu:          { file: ".paybo_payu",        label: "PayU"                 },
   shadow:              { file: ".env_shadow",        label: "Shadow"               },
 };
 
