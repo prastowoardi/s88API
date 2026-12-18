@@ -109,13 +109,6 @@ async function main() {
       logger.error(`❌ Error saat request transaction list: ${err.message}`);
     }
 
-    const checkOtherPage = await askYesNo("Mau cek halaman lain?", false);
-    if (checkOtherPage) {
-      const pageInput = await ask("Masukkan nomor halaman: ", String(currentPage + 1));
-      currentPage = parseInt(pageInput, 10) || 1;
-      continue;
-    }
-
     break;
   }
 

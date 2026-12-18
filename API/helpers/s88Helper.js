@@ -4,6 +4,8 @@ import { encryptDecrypt } from "./utils.js";
 import { getPayoutConfig } from "./payoutConfigMap.js";
 import { getCurrencyConfig } from "./depositConfigMap.js";
 
+const REQUEST_TIMEOUT_MS = 30000;
+
 /**
  * Mendapatkan konfigurasi S88 yang valid berdasarkan currency
  * @param {string} currency 
@@ -82,29 +84,6 @@ export function isUnauthorizedResponse(status, data) {
 }
 
 /**
- * Normalisasi format tanggal apapun ke d-m-Y (DD-MM-YYYY) yang dibutuhkan oleh S88 API backend
- * @param {string|Date} dateStr 
- * @returns {string}
- */
-export function normalizeToDMY(dateStr) {
-  if (!dateStr) return "";
-  const str = String(dateStr).trim();
-  if (/^\d{2}-\d{2}-\d{4}/.test(str)) return str.substring(0, 10);
-  const m1 = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
-  if (m1) return `${m1[2].padStart(2, "0")}-${m1[1].padStart(2, "0")}-${m1[3]}`;
-  const m2 = str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-  if (m2) return `${m2[3].padStart(2, "0")}-${m2[2].padStart(2, "0")}-${m2[1]}`;
-  const d = new Date(str);
-  if (!isNaN(d.getTime())) {
-    const day = String(d.getDate()).padStart(2, "0");
-    const month = String(d.getMonth() + 1).padStart(2, "0");
-    const year = d.getFullYear();
-    return `${day}-${month}-${year}`;
-  }
-  return str;
-}
-
-/**
  * Format objek Date ke format MM/DD/YYYY HH:mm dalam zona waktu UTC+8
  * @param {Date|string|number} [date]
  * @returns {string}
@@ -136,25 +115,8 @@ export function formatToUTC8(date = new Date()) {
 export function getDefaultDateRangeUTC8(date = new Date(), hoursBefore = 4) {
   const d = new Date(date);
   const startObj = new Date(d.getTime() - hoursBefore * 60 * 60 * 1000);
-
-  const formatter = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Singapore", // UTC+8
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
-
-  const partsStart = formatter.formatToParts(startObj);
-  const mapStart = Object.fromEntries(partsStart.map((p) => [p.type, p.value]));
-
-  const partsEnd = formatter.formatToParts(d);
-  const mapEnd = Object.fromEntries(partsEnd.map((p) => [p.type, p.value]));
-
-  const startDate = `${mapStart.month}/${mapStart.day}/${mapStart.year} ${mapStart.hour}:${mapStart.minute}`;
-  const endDate = `${mapEnd.month}/${mapEnd.day}/${mapEnd.year} 23:59`;
+  const startDate = formatToUTC8(startObj);
+  const endDate = `${formatToUTC8(d).slice(0, 10)} 23:59`;
 
   return { startDate, endDate };
 }
@@ -180,38 +142,77 @@ export async function checkTransactionStatus({ transactionCode, currency = null,
 
   const cleanTxCode = transactionCode.trim();
   const cfg = resolveConfig(currency, config);
+  const baseUrls = getAvailableBaseUrls(cfg);
+
+  if (baseUrls.length === 0) {
+    throw new Error("BASE_URL belum dikonfigurasi!");
+  }
 
   const rawString = `merchant_api_key=${encodeURIComponent(cfg.merchantAPI)}&transaction_code=${encodeURIComponent(cleanTxCode)}`;
   const encrypted = encryptDecrypt("encrypt", rawString, cfg.merchantAPI, cfg.secretKey);
 
-  const url = `${cfg.BASE_URL}/api/v1/${cfg.merchantCode}/transactions/status`;
-
   logger.info(`🔍 Checking Transaction Status`);
-  logger.info(`   URL                      : ${url}`);
   logger.info(`   Merchant Code            : ${cfg.merchantCode}`);
   logger.info(`   Currency                 : ${cfg.currency}`);
   logger.info(`   Transaction Code         : ${cleanTxCode}`);
-  logger.info(`   Payload (Before Encrypt) : ${rawString}`);
-  logger.info(`   Payload (After Encrypt)  : ${encrypted}`);
 
-  const response = await axios({
-    method: "POST",
-    url,
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded",
-    },
-    data: `key=${encrypted}`,
-    validateStatus: () => true,
-  });
-
-  return {
-    status: response.status,
-    data: response.data,
-    transactionCode: cleanTxCode,
-    url,
-    payloadBeforeEncrypt: rawString,
-    payloadAfterEncrypt: encrypted,
+  const logDetails = (targetUrl) => {
+    logger.info(`   URL                      : ${targetUrl}`);
+    logger.info(`   Payload (Before Encrypt) : ${rawString}`);
+    logger.info(`   Payload (After Encrypt)  : ${encrypted}`);
   };
+
+  let lastResponse = null;
+  let lastError = null;
+
+  for (const baseUrl of baseUrls) {
+    const url = `${baseUrl}/api/v1/${cfg.merchantCode}/transactions/status`;
+
+    try {
+      const response = await axios({
+        method: "POST",
+        url,
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        data: `key=${encrypted}`,
+        timeout: REQUEST_TIMEOUT_MS,
+        validateStatus: () => true,
+      });
+
+      lastResponse = {
+        status: response.status,
+        data: response.data,
+        transactionCode: cleanTxCode,
+        url,
+        payloadBeforeEncrypt: rawString,
+        payloadAfterEncrypt: encrypted,
+      };
+
+      if (response.status === 200 && response.data?.success) {
+        logDetails(url);
+        return lastResponse;
+      }
+
+      if (isUnauthorizedResponse(response.status, response.data) || response.status === 404) {
+        logger.warn(`⚠️ [${baseUrl}] Domain/endpoint belum diizinkan (${response.data?.message || `HTTP ${response.status}`}), mencoba opsi lain...`);
+        continue;
+      }
+
+      logDetails(url);
+      return lastResponse;
+    } catch (err) {
+      lastError = err;
+      logger.warn(`⚠️ [${baseUrl}] Gagal request (${err.message}), mencoba opsi lain...`);
+    }
+  }
+
+  if (lastResponse) {
+    logDetails(lastResponse.url);
+    return lastResponse;
+  }
+
+  throw lastError || new Error("Gagal memeriksa status transaksi.");
 }
 
 /**
@@ -247,6 +248,9 @@ export async function getBalance({ currency = null, config = null, startDate = n
   };
 
   const baseUrls = getAvailableBaseUrls(cfg);
+  if (baseUrls.length === 0) {
+    throw new Error("BASE_URL belum dikonfigurasi!");
+  }
   let lastResponse = null;
 
   for (const baseUrl of baseUrls) {
@@ -276,6 +280,7 @@ export async function getBalance({ currency = null, config = null, startDate = n
         const reqConfig = {
           method,
           url,
+          timeout: REQUEST_TIMEOUT_MS,
           validateStatus: () => true,
         };
 
@@ -386,18 +391,17 @@ export async function getTransactionList({
       ? String(rawTransactionType).trim()
       : "all";
 
+  const resolvedPage = Number.isInteger(Number(page)) && Number(page) >= 1 ? Number(page) : 1;
+
   const jsonPayload = {
     start_date: startDate.trim(),
     end_date: endDate.trim(),
     transaction_type: resolvedTransactionType,
+    page: resolvedPage,
   };
 
   if (status && status.trim() && status.trim().toUpperCase() !== "ALL") {
     jsonPayload.status = status.trim().toLowerCase();
-  }
-
-  if (page && Number(page) >= 1) {
-    jsonPayload.page = Number(page);
   }
 
   const rawJson = JSON.stringify(jsonPayload);
@@ -414,9 +418,7 @@ export async function getTransactionList({
     paramsList.push(`status=${status.trim().toLowerCase()}`);
   }
 
-  if (page && Number(page) >= 1) {
-    paramsList.push(`page=${Number(page)}`);
-  }
+  paramsList.push(`page=${resolvedPage}`);
 
   const rawQuery = paramsList.join("&");
   const encryptedQuery = encryptDecrypt("encrypt", rawQuery, cfg.merchantAPI, cfg.secretKey, false);
@@ -430,14 +432,22 @@ export async function getTransactionList({
   logger.info(`   Merchant Code            : ${cfg.merchantCode}`);
   logger.info(`   Currency                 : ${cfg.currency}`);
   logger.info(`   Transaction Type         : ${resolvedTransactionType}`);
-  logger.info(`   Page                     : ${page || 1}`);
-  logger.info(`   Payload (Before Encrypt) : ${payloadCandidates[0].raw}`);
-  logger.info(`   Payload (After Encrypt)  : ${payloadCandidates[0].key}`);
+  logger.info(`   Page                     : ${resolvedPage}`);
 
   // Dapatkan seluruh BASE_URL yang tersedia di .env / config
   const baseUrls = getAvailableBaseUrls(cfg);
+  if (baseUrls.length === 0) {
+    throw new Error("BASE_URL belum dikonfigurasi!");
+  }
 
   const buildCurl = (targetUrl) => `curl --location '${targetUrl}'`;
+
+  const logCandidateDetails = (res) => {
+    if (!res) return;
+    logger.info(`   URL                      : ${res.url}`);
+    logger.info(`   Payload (Before Encrypt) : ${res.payloadBeforeEncrypt}`);
+    logger.info(`   Payload (After Encrypt)  : ${res.payloadAfterEncrypt}`);
+  };
 
   const sendCandidateRequest = async (endpoint, baseUrl, candidate) => {
     const fullUrl = `${endpoint}?key=${candidate.key}`;
@@ -448,10 +458,7 @@ export async function getTransactionList({
       const response = await axios({
         method: "GET",
         url: fullUrl,
-        headers: {
-          "Content-Type": "application/json",
-        },
-        data: { key: candidate.key },
+        timeout: REQUEST_TIMEOUT_MS,
         validateStatus: () => true,
       });
       const durationMs = Date.now() - startTime;
@@ -466,9 +473,8 @@ export async function getTransactionList({
           baseUrl,
           fullUrl,
           method: "GET",
-          headers: { "Content-Type": "application/json" },
           durationMs,
-          page: page || 1,
+          page: resolvedPage,
           rawParams: candidate.raw,
           payloadBeforeEncrypt: candidate.raw,
           payloadAfterEncrypt: candidate.key,
@@ -487,9 +493,8 @@ export async function getTransactionList({
           baseUrl,
           fullUrl,
           method: "GET",
-          headers: { "Content-Type": "application/json" },
           durationMs: 0,
-          page: page || 1,
+          page: resolvedPage,
           rawParams: candidate.raw,
           payloadBeforeEncrypt: candidate.raw,
           payloadAfterEncrypt: candidate.key,
@@ -502,9 +507,6 @@ export async function getTransactionList({
   let lastResponse = null;
   let preferredErrorResponse = null;
 
-  const isDomainUnauthorized = (resData) =>
-    String(resData?.message || resData?.error || "").toLowerCase().includes("unauthorized");
-
   const isNoTransactionsResponse = (resData) =>
     String(resData?.message || "").toLowerCase().includes("no transactions found");
 
@@ -516,21 +518,23 @@ export async function getTransactionList({
       lastResponse = attempt.result;
 
       if (!attempt.ok) {
-        logger.warn(`⚠️ [${baseUrl}] Gagal request (${attempt.error.message}), mencoba domain lain...`);
+        logger.warn(`⚠️ [${baseUrl}] Gagal request (${attempt.error.message}), mencoba opsi lain...`);
         continue;
       }
 
       const { status, data: resData } = lastResponse;
 
       if (status === 200 && (resData?.success === true || Array.isArray(resData?.data))) {
+        logCandidateDetails(lastResponse);
         return lastResponse;
       }
 
       if (isNoTransactionsResponse(resData)) {
+        logCandidateDetails(lastResponse);
         return lastResponse;
       }
 
-      if (!preferredErrorResponse && !isDomainUnauthorized(resData)) {
+      if (!preferredErrorResponse && !isUnauthorizedResponse(status, resData)) {
         preferredErrorResponse = lastResponse;
       }
 
@@ -538,14 +542,12 @@ export async function getTransactionList({
         logger.warn(`⚠️ [${baseUrl}] Domain/endpoint belum diizinkan (${resData?.message || `HTTP ${status}`}), mencoba domain/endpoint lain...`);
         continue;
       }
-
-      if (status === 200) {
-        return lastResponse;
-      }
     }
   }
 
-  return preferredErrorResponse || lastResponse;
+  const finalResponse = preferredErrorResponse || lastResponse;
+  logCandidateDetails(finalResponse);
+  return finalResponse;
 }
 
 export default {
@@ -553,7 +555,6 @@ export default {
   resolveS88Config,
   formatToUTC8,
   getDefaultDateRangeUTC8,
-  normalizeToDMY,
   getAvailableBaseUrls,
   isUnauthorizedResponse,
   checkTransactionStatus,
