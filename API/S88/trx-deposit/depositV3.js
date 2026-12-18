@@ -1,10 +1,10 @@
 import fetch from "node-fetch";
-import readline from "readline";
 import logger from "../../logger.js";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { randomInt } from "crypto";
+import { ask, askYesNo } from "../../helpers/cli.js";
 import { encryptDecrypt, getRandomIP,  getRandomName, registeredDate, submitProofMMK, generateEmail } from "../../helpers/utils.js";
 import { generateUTR, randomPhoneNumber, randomMyanmarPhoneNumber, randomCardNumber } from "../../helpers/depositHelper.js";
 import { getCurrencyConfig } from "../../helpers/depositConfigMap.js";
@@ -17,26 +17,17 @@ const RECEIPT_DIR = path.join(__dirname, "../../resources/public");
 const UTR_CURRENCIES = ["INR", "BDT", "MMK"];
 
 class DepositService {
-    constructor() {
-        this.rl = readline.createInterface({ 
-            input: process.stdin, 
-            output: process.stdout,
-        });
-    }
+    constructor() {}
 
     ask(question) {
-        return new Promise((resolve) => 
-            this.rl.question(question, (a) => resolve(a.trim())));
+        return ask(question);
     }
 
     async askYesNo(question) {
-        const answer = (await this.ask(`${question} (YES/NO): `)).trim().toUpperCase();
-        return answer === "YES";
+        return askYesNo(question);
     }
 
-    close() {
-        this.rl.close();
-    }
+    close() {}
 
     validateCurrency(currency) {
         return validateCurrencyHelper(currency);
@@ -347,13 +338,13 @@ class DepositService {
             case "BDT": {
                 const wantUTR = await this.askYesNo("Input UTR?");
                 if (wantUTR) await this.submitUTR(currency, transactionCode, url);
-                else logger.info("Skip Submit UTR");
+                else logger.info("Skip Submit UTR.");
                 break;
             }
             case "MMK": {
                 const wantProof = await this.askYesNo("Submit Proof?");
                 if (wantProof) await this.submitProof(transactionCode, config, url);
-                else logger.info("Skip Submit Proof");
+                else logger.info("Skip Submit Proof.");
                 break;
             }
         }

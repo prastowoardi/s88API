@@ -8,6 +8,7 @@ import { encryptDecrypt, getAccountNumber, getRandomIP, getRandomName, generateE
 import { randomPhoneNumber, randomMyanmarPhoneNumber, randomCardNumber, generateUTR } from "../../helpers/depositHelper.js";
 import { getCurrencyConfig } from "../../helpers/depositConfigMap.js";
 import { getSupportedCurrencies, validateCurrency } from "../../helpers/currencyHelper.js";
+import { askYesNo } from "../../helpers/cli.js";
 
 async function submitUTR(currency, transactionCode) {
     if (!["INR", "BDT"].includes(currency)) {
@@ -44,15 +45,6 @@ async function submitUTR(currency, transactionCode) {
     } catch (err) {
         logger.error(`❌ Submit UTR Error: ${err}`);
     }
-}
-
-async function askUTR() {
-    let utr = readlineSync.question("Input UTR (YES/NO): ").toUpperCase();
-    while (!["YES","NO"].includes(utr)) {
-        console.log("Invalid input! Please enter 'YES' or 'NO'.");
-        utr = readlineSync.question("Input UTR (YES/NO): ").toUpperCase();
-    }
-    return utr;
 }
 
 function getBankCode(currency, config) {
@@ -311,9 +303,9 @@ async function sendDeposit() {
         }
 
         if (["INR","BDT"].includes(currency)) {
-            const utr = await askUTR();
-            if (utr === "YES") await submitUTR(currency, transactionCode);
-            else logger.info("Skip Submit UTR");
+            const wantUTR = await askYesNo("Input UTR?");
+            if (wantUTR) await submitUTR(currency, transactionCode);
+            else logger.info("Skip Submit UTR.");
         }
 
     } catch (err) {
