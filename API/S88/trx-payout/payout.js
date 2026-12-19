@@ -192,8 +192,10 @@ class regularPayout {
     }
 
     if (currency === "PKR") {
-      enhancedPayload.phone_number = randomPhoneNumber("pkr");
-      if (!BANK_CONFIG.PKR?.bank_account_number) {
+      if (BANK_CONFIG.PKR?.bank_account_number) {
+        enhancedPayload.phone_number = BANK_CONFIG.PKR.bank_account_number;
+      } else {
+        enhancedPayload.phone_number = randomPhoneNumber("pkr");
         delete enhancedPayload.bank_account_number;
       }
     }
