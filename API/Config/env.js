@@ -25,14 +25,11 @@ export const ENV_CONFIGS = {
   PayBO_erfolgpay:     { file: ".paybo_erfolgpay",   label: "Erfolgpay"            },
   PayBO_commspay:      { file: ".paybo_commspay",    label: "Commspay"             },
   PayBO_paykassma:     { file: ".paybo_paykassma",   label: "Paykassma"            },
-  PayBO_demo:          { file: ".paybo_demo",        label: "PayBO Demo"           },
   PayBO_next8:         { file: ".paybo_next8",       label: "Next8"                },
   PayBO_snappay:       { file: ".paybo_snappay",     label: "Gempita Production",  actions: ["payboApiEx"] },
   PayBO_mcpay:         { file: ".paybo_mcpay",       label: "MCPay"                },
   PayBO_myanpay:       { file: ".paybo_myanpay",     label: "Myanpay"              },
   PayBO_payu:          { file: ".paybo_payu",        label: "PayU"                 },
-  PayBO_flexipay:      { file: ".paybo_flexipay",    label: "Flexipay"             },
-  shadow:              { file: ".env_shadow",        label: "Shadow"               },
 };
 
 export const ENV_FILES = Object.fromEntries(
