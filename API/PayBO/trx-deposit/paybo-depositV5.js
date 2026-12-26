@@ -51,7 +51,7 @@ async function submitUTR(currency, transactionCode) {
 function getBankCode(currency, config) {
     if (currency === "BRL") return "PIX";
     if (currency === "MXN") return "SPEI";
-    if (config.requiresBankCode) return readlineSync.question("Masukkan Bank Code: ").trim();
+        if (config.requiresBankCode) return readlineSync.question("Masukkan Bank Code: ").trim();
     if (config.bankCodeOptions) return config.bankCodeOptions[Math.floor(Math.random() * config.bankCodeOptions.length)];
     return "";
 }
@@ -132,6 +132,10 @@ async function applyCurrencySpecificPayload(payload, currency, bankCode, cardNum
             payload.cust_name=user.name,
             payload.cust_email=user.email,
             payload.cust_phone=await randomPhoneNumber("idr")
+            break;
+        case "USD":
+            payload.cust_email=user.email,
+            payload.cust_phone=await randomPhoneNumber("usd")
             break;
     }
     return payload;

@@ -21,6 +21,7 @@ const currencyFlags = {
     JPY: { requiresBankCode: true },
     PKR: { requiresBankCode: true },
     NPR: { requiresBankCode: true },
+    USD: { requiresBankCode: true },
     USDT: { requiresBankCode: false },
 };
 

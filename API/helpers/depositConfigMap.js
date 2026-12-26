@@ -24,6 +24,7 @@ const currencyFlags = {
     NPR: { requiresBankCode: false },
     USDT: { requiresBankCode: true },
     TWD: { requiresBankCode: true },
+    USD: { requiresBankCode: true },
 };
 
 /**

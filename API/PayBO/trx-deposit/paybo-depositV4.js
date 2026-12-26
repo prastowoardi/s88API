@@ -131,6 +131,10 @@ async function applyCurrencySpecifics(payload, currency, bankCode, cardNumber) {
             payload.cust_email=user.email,
             payload.cust_phone=await randomPhoneNumber("idr")
             break;
+        case "USD":
+            payload.cust_email=user.email,
+            payload.cust_phone=await randomPhoneNumber("usd")
+            break;
     }
     return payload;
 }

@@ -85,6 +85,10 @@ async function buildPayload(config, tx, userInfo = {}) {
             cust_email: xxx.email,
             cust_phone: await randomPhoneNumber("idr")
         }),
+        ...(tx.currency === "USD" && {
+            cust_email: xxx.email,
+            cust_phone: await randomPhoneNumber("usd")
+        }),
         callback_url: config.callbackURL,
     };
 

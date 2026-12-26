@@ -8,7 +8,7 @@ import { getPayoutConfig } from "../../helpers/payoutConfigMap.js";
 import { getSupportedCurrencies, validateCurrency as validateCurrencyHelper } from "../../helpers/currencyHelper.js";
 import CoinKey from 'coinkey';
 
-const CURRENCIES_REQUIRING_BANK_CODE = ["IDR", "VND", "BDT", "THB", "BRL", "MXN", "KRW", "PHP", "JPY", "MMK", "USDT"];
+const CURRENCIES_REQUIRING_BANK_CODE = ["IDR", "VND", "BDT", "THB", "BRL", "MXN", "KRW", "PHP", "JPY", "MMK", "USDT", "USD"];
 const PIX_ACCOUNT_TYPES = ["CPF", "CNPJ", "EMAIL", "PHONE", "EVP"];
 const BANK_ACCOUNT_NUMBER = getAccountNumber(6) || "11133322";
 
@@ -82,7 +82,7 @@ class PayoutService {
     }
 
     if (CURRENCIES_REQUIRING_BANK_CODE.includes(currency)) {
-      if (!bankCode) throw new Error(`Bank Code wajib diisi untuk ${currency}!`);
+      if (!bankCode?.trim()) throw new Error(`Bank Code wajib diisi untuk ${currency}!`);
       
       payload.bank_code = bankCode;
       payload.bank_account_number = Math.floor(1e10 + Math.random() * 9e10).toString();
@@ -153,6 +153,11 @@ class PayoutService {
 
     if (currency === "IDR") {
       payload.bank_account_number = '081328645436';
+    }
+
+    if (currency === "USD") {
+      payload.bank_account_number = '1234567890';
+      // payload.cust_name = await getRandomName("en", true);
     }
   }
 
@@ -287,7 +292,7 @@ class PayoutService {
       logger.info("⚠️ Beralih ke input manual...");
     }
 
-    const bankCode = await this.ask(`Masukkan Bank Code untuk ${currency}: `);
+    const bankCode = (await this.ask(`Masukkan Bank Code untuk ${currency}: `)).trim();
     if (!bankCode) {
       throw new Error(`Bank Code wajib diisi untuk ${currency}!`);
     }

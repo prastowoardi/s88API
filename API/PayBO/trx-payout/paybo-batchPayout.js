@@ -86,6 +86,9 @@ function buildPayload(userID, currency, amount, transactionCode, name, options =
       };
     case 'THB':
       return { ...basePayload, bank_name: "Siam Commercial Bank" };
+    case 'USD':
+      if (!options.bankCode?.trim()) throw new Error('Bank Code wajib diisi untuk USD!');
+      return { ...basePayload, bank_code: options.bankCode.trim() };
     default:
       return basePayload;
   }
@@ -216,10 +219,10 @@ async function batchPayout() {
       let ifsc = (cur === "INR") ? await preloadIFSCCodes(jumlah) : [];
       
       let sharedBankCode = "";
-      if (config.requiresBankCode) {
-        sharedBankCode = readlineSync.question(`Masukkan Bank Code untuk ${cur} (Shared for this batch): `).toUpperCase();
+      if (config.requiresBankCode || cur === "USD") {
+        sharedBankCode = readlineSync.question(`Masukkan Bank Code untuk ${cur} (Shared for this batch): `).trim().toUpperCase();
         while (!sharedBankCode) {
-          sharedBankCode = readlineSync.question(`❌ Bank Code wajib diisi! Masukkan Bank Code ${cur}: `).toUpperCase();
+          sharedBankCode = readlineSync.question(`❌ Bank Code wajib diisi! Masukkan Bank Code ${cur}: `).trim().toUpperCase();
         }
       }
 

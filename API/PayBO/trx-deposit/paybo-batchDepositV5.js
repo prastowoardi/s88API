@@ -436,7 +436,7 @@ class BatchDepositV5Service {
 
     async handleBankCodes(currency) {
         const config = getCurrencyConfig(currency);
-        if (!config.requiresBankCode && currency !== "NPR") return;
+        if (!config.requiresBankCode && currency !== "NPR" && currency !== "USD") return;
 
         const hint = currency === "NPR" ? " (depositor bank code, default FONEPAY)" : "";
         logger.info(`Bisa diisi lebih dari 1, pisahkan dengan koma (misal: KBNK,SCB,BBL). Akan dirandom per transaksi.`);

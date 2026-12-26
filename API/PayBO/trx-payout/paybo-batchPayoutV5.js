@@ -9,7 +9,7 @@ import { getSupportedCurrencies, validateCurrency } from "../../helpers/currency
 import { randomAmount } from "../../helpers/common.js";
 import { fileURLToPath } from 'url';
 
-const BANK_CODE_REQUIRED = ["IDR", "VND", "BDT", "THB", "BRL", "MXN", "KRW", "PHP", "JPY", "MMK"];
+const BANK_CODE_REQUIRED = ["IDR", "VND", "BDT", "THB", "BRL", "MXN", "KRW", "PHP", "JPY", "MMK", "USD"];
 const PIX_ACCOUNT_TYPES = ["CPF", "CPNJ", "EMAIL", "PHONE", "EVP"];
 const MAX_BATCH_SIZE = 1000;
 const MAX_CONCURRENT_REQUESTS = 10;

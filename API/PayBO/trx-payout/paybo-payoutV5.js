@@ -10,7 +10,7 @@ import { fileURLToPath } from 'url';
 import CoinKey from 'coinkey';
 import { read } from "fs";
 
-const BANK_CODE_REQUIRED = ["IDR", "VND", "BDT", "THB", "BRL", "MXN", "KRW", "PHP", "JPY", "MMK", "USDT"];
+const BANK_CODE_REQUIRED = ["IDR", "VND", "BDT", "THB", "BRL", "MXN", "KRW", "PHP", "JPY", "MMK", "USDT", "USD"];
 const PIX_ACCOUNT_TYPES = ["CPF", "CPNJ", "EMAIL", "PHONE", "EVP"];
 
 const rl = readline.createInterface({
@@ -151,6 +151,11 @@ async function payout(userID, currency, amount, transactionCode, name, bankCode,
 
   if (currency === "IDR") {
     payload.bank_account_number = "081944296969";
+  }
+
+  if (currency === "USD") {
+    payload.bank_account_number = '1234567890';
+    payload.cust_name = name;
   }
 
   return await executePayoutRequest(payload, config);
