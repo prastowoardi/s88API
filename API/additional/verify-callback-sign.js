@@ -163,9 +163,10 @@ async function main() {
     skipTimestampCheck: true,
   });
   let matchedCompact = false;
+  let compactBody = null;
 
   if (!result.signatureValid) {
-    const compactBody = tryCompactJson(rawBody);
+    compactBody = tryCompactJson(rawBody);
     if (compactBody) {
       const compactResult = verifySignatureDetail(compactBody, timestamp, signature, secretKeys, {
         skipTimestampCheck: true,
@@ -202,8 +203,17 @@ async function main() {
     }`
   );
 
-  if (result.matchedKeyIndex >= 0) {
-    console.log(`Key Cocok      : Key #${result.matchedKeyIndex + 1}`);
+  if (/^\d{10}$/.test(timestamp) && secretKeys.length > 0) {
+    const bodyUsed = matchedCompact && compactBody ? compactBody : rawBody;
+    console.log(`Received       : ${signature || "(kosong)"}`);
+    console.log(`Generated      : ${generateSignature(bodyUsed, timestamp, secretKeys[0])}`);
+    console.log(
+      `Compare        : ${
+        result.signatureValid
+          ? "SAMA (OK)"
+          : "BEDA (ada yang salah: raw body / X-Timestamp / secret key / X-Signature)"
+      }`
+    );
   }
 
   if (matchedCompact) {
@@ -213,11 +223,6 @@ async function main() {
   }
 
   if (!result.signatureValid && /^\d{10}$/.test(timestamp) && secretKeys.length > 0) {
-    console.log(`Received       : ${signature || "(kosong)"}`);
-    secretKeys.forEach((key, idx) => {
-      console.log(`Expected [#${idx + 1}]  : ${generateSignature(rawBody, timestamp, key)}`);
-    });
-
     const hints = findDiagnosticHints(rawBody, timestamp, signature, secretKeys);
     hints.forEach((hint) => console.log(`💡 Hint        : ${hint}`));
   }

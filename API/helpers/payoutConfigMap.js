@@ -22,7 +22,7 @@ const currencyFlags = {
     PKR: { requiresBankCode: true },
     NPR: { requiresBankCode: true },
     USD: { requiresBankCode: true },
-    USDT: { requiresBankCode: false },
+    USDT: { requiresBankCode: true },
 };
 
 /**
