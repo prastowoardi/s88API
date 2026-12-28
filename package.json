@@ -2,7 +2,7 @@
   "type": "module",
   "dependencies": {
     "@faker-js/faker": "^10.3.0",
-    "axios": "^1.18.0",
+    "axios": "^1.22.0",
     "coinkey": "^3.0.0",
     "crypto-js": "^4.2.0",
     "dotenv": "^16.6.1",
