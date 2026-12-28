@@ -34,6 +34,7 @@ const SCRIPT_ACTIONS = {
   manualVND:       { path: "API/S88/trx-payout/manualVND.js",          label: "Manual Withdraw VND",  type: "S88/Singhapay/Apex", kind: "payout"   },
   CheckStatus:     { path: "API/S88/additional/check-status.js",       label: "Check Transaction Status", type: "S88/Singhapay/Apex", kind: "status"   },
   TransactionList: { path: "API/S88/additional/get-transaction-list.js", label: "Get Transaction List", type: "S88/Singhapay/Apex", kind: "list" },
+  verifyCallbackSign: { path: "API/additional/verify-callback-sign.js", label: "Verify Callback Signature", type: "S88/Singhapay/Apex", kind: "verify" },
   getBalance:      { path: "API/additional/get-balance.js",            label: "Get Balance",             type: "S88/Singhapay/Apex", kind: "balance" },
 
   // PayBO
